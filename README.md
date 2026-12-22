@@ -1,12 +1,26 @@
 # EchoDesk
 
-Panel táctil para controlar un PC con Windows desde un Amazon Echo Show 5 por una red local.
+Panel de control táctil para controlar un PC con Windows desde un Amazon Echo Show 5, otro dispositivo con navegador o una pantalla de la red local. No necesita un APK en Alexa.
 
-## EchoDesk 1.0
+## Versiones
 
-- [Descargar ZIP para Windows](downloads/EchoDesk_1.0_Windows.zip)
-- [Código fuente y guía](versions/v1.0)
+| Versión | Contenido | Código fuente | Descarga |
+|---|---|---|---|
+| **1.1 (recomendada)** | Detección de aplicaciones, iconos de Windows, submenús para Spotify, Discord y OBS, y menús personalizados. | [v1.1](versions/v1.1) | [ZIP para Windows](downloads/EchoDesk_1.1_Windows.zip) |
+| 1.0 | Panel inicial, perfiles, botones personalizados, audio, aplicaciones, control del sistema, métricas y vinculación por PIN. | [v1.0](versions/v1.0) | [ZIP para Windows](downloads/EchoDesk_1.0_Windows.zip) |
 
-Extrae todo el ZIP, ejecuta `Instalar.cmd` y sigue las indicaciones. El instalador compila el ejecutable en Windows mediante .NET Framework. Conecta tu PC y Alexa a la misma red privada, abre Silk y escribe la dirección y el PIN del configurador.
+## Instalación
 
-Versión inicial: lógica JavaScript verificada con datos simulados; pendiente de pruebas físicas con Windows y Echo Show. Usa solo una red local privada de confianza (HTTP sin cifrar). No abras puertos del router.
+1. Descarga el ZIP de la versión deseada en tu PC con Windows 10/11.
+2. Extrae todos los archivos y ejecuta `Instalar.cmd`.
+3. El instalador compila `EchoDesk.exe` mediante .NET Framework incluido en Windows; no se incluye un ejecutable precompilado.
+4. Conecta el PC y Alexa a la misma red Wi-Fi privada. Abre Silk, introduce la dirección local del configurador y vincula con el PIN.
+
+Si actualizas desde 1.0, el instalador de 1.1 está diseñado para conservar tu configuración.
+
+- [Guía de la versión 1.1](versions/v1.1/LEEME.txt)
+- [Guía de la versión 1.0](versions/v1.0/LEEME.txt)
+
+**Estado:** versiones iniciales de desarrollo. La lógica JavaScript se verificó con datos simulados; la compilación y compatibilidad real con Windows y Echo Show 5 todavía necesitan pruebas. Usa EchoDesk solamente en una red local privada de confianza: HTTP no cifrado. No abras puertos del router ni desactives el firewall. Algunas acciones requieren atajos configurados en los programas instalados.
+
+EchoDesk es un proyecto independiente, no afiliado a Amazon, Elgato ni a los demás proveedores mencionados.
