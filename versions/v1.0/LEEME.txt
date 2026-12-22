@@ -1,0 +1,94 @@
+ECHODESK 1.0 — CONTROL TÁCTIL PARA TU PC
+Windows 10 / 11 · Amazon Echo Show 5 · Navegador Silk
+=====================================================
+
+INSTALACIÓN EN WINDOWS
+1. Descarga el ZIP en tu laptop. Clic derecho > Extraer todo.
+2. Abre la carpeta EchoDesk y ejecuta Instalar.cmd (doble clic).
+   No ejecutes el instalador dentro del visor de ZIP.
+3. El instalador usa el compilador de .NET Framework incorporado en
+   Windows para crear EchoDesk.exe. No necesita Python, Node, una cuenta
+   ni una suscripción. El ejecutable no viene precompilado ni firmado.
+4. Elige si quieres que EchoDesk se inicie automáticamente con Windows.
+5. Se abre el configurador en el navegador de la laptop. El icono del
+   programa queda en el área de notificaciones, junto al reloj. Si Windows
+   pide permiso de red, permite solo redes privadas en una red de confianza.
+   Puedes volver a abrir el configurador desde el escritorio o el icono.
+
+CONECTAR A ALEXA
+1. Conecta la laptop y el Echo Show 5 a la misma red Wi-Fi de confianza.
+2. En tu Echo Show, di: «Alexa, abre Silk» (o «Alexa, open Silk»).
+3. En la barra de direcciones escribe una de las direcciones del configurador,
+   incluyendo http:// y el puerto. Por ejemplo: http://192.168.1.105:8765/
+   El ejemplo NO es tu dirección real. Usa la que aparece en tu propia PC.
+4. Introduce el PIN de seis dígitos que muestra el configurador. Guarda la
+   página en favoritos de Silk para volver a ella con facilidad.
+5. Pulsa un botón para enviar una orden. Los perfiles cambian con las pestañas.
+
+FUNCIONES
+Inicio: Spotify, Discord, Steam, Fortnite, volumen, silencio y reproducción.
+Audio: controles multimedia y alternancia del micrófono predeterminado.
+Streaming: abre OBS y ejecuta Ctrl+Shift+F1, F2 o F3. Para que las escenas
+cambien, debes configurar manualmente esos mismos atajos globales en OBS.
+Sistema: explorador, administrador de tareas, bloqueo, suspensión, apagado y
+reinicio. El apagado y reinicio se confirman y se programan con 15 segundos
+para cancelar. Guarda tus trabajos antes de usar estas acciones.
+Los botones de aplicaciones requieren que dichas aplicaciones estén instaladas
+(o, en algunos casos, abren la versión web si no se encuentra la aplicación).
+Si un juego o programa no abre, edita su botón para usar su ruta o acceso directo.
+El panel muestra uso CPU, RAM y temperatura de una GPU NVIDIA cuando está
+accesible mediante nvidia-smi; no muestra temperatura CPU.
+
+PERSONALIZAR
+En el configurador que se abre en la propia PC puedes añadir/renombrar perfiles,
+crear botones, cambiar su orden, colores, textos, iconos y funciones.
+Pulsa Guardar cambios antes de probar botones nuevos o editados.
+Los cambios aparecen en Alexa tras unos segundos. Admite hasta 8 perfiles,
+24 botones por perfil y 8 por página.
+Para iniciar un programa personalizado, selecciona Abrir archivo o programa y
+escribe su ruta así: C:\Ruta\programa.exe. Usa argumentos solo si los conoces.
+Los atajos se envían a la sesión y ventana activa: no todos los juegos los aceptan.
+Los controles multimedia dependen de la aplicación activa de Windows.
+
+SI EL ECHO SHOW NO CONECTA
+- Comprueba que EchoDesk está abierto en el área de notificaciones de Windows.
+- Comprueba la IP: puede cambiar si vuelves a conectar la laptop al Wi-Fi.
+- Prueba primero la dirección del panel desde el navegador de tu teléfono
+  conectado al mismo Wi-Fi. Si funciona allí pero no en Alexa, el problema
+  puede estar en Silk o en la generación del Echo Show.
+- Comprueba que tu red doméstica en Windows es Privada. No conviertas una
+  red pública, de hotel, universidad o desconocida en privada.
+- Si el firewall bloquea la conexión, abre Inicio > EchoDesk > Permitir red
+  privada. Esta opción solicita permisos de administrador y añade una regla
+  limitada al ejecutable, la subred local, los puertos 8765-8784 y el perfil Privado.
+- No desactives el firewall, no uses red pública y no abras puertos en el router.
+- Una Wi-Fi de invitados o una red con aislamiento de clientes puede impedir
+  que Alexa vea la PC, aunque ambas estén conectadas al mismo nombre de red.
+- Si Silk vuelve a la pantalla de inicio, vuelve a abrir tu favorito y vincula
+  si te lo pide. EchoDesk no puede controlar la política de pantalla de Alexa.
+- Si los datos de GPU aparecen como —, revisa el controlador NVIDIA; esa lectura
+  no está disponible en todos los equipos.
+
+PRIVACIDAD Y SEGURIDAD
+EchoDesk está diseñado para una red local de confianza, no para Internet.
+Utiliza PIN, cookies de sesión de 30 días y límite de intentos. El editor solo
+funciona desde el navegador de la propia laptop (dirección loopback).
+La conexión usa HTTP local, NO está cifrada. No compartas el PIN ni lo uses
+por redes ajenas; otro usuario con acceso a la red podría observar el tráfico.
+En el configurador pulsa Nuevo PIN para revocar las sesiones vinculadas.
+Cierra el programa desde su icono si no lo necesitas. No admite acceso remoto
+por Internet ni sigue controlando la laptop mientras está suspendida/apagada.
+
+DESINSTALAR
+Abre Inicio > EchoDesk > Desinstalar EchoDesk. Puedes conservar o borrar tus
+perfiles y eliminar la regla de firewall creada opcionalmente.
+
+ESTADO DE LA VERSIÓN
+Versión inicial. El código fuente está incluido. Se verificaron los IDs HTML,
+la sintaxis JavaScript y la lógica del panel mediante datos simulados (PIN,
+acciones, confirmaciones, editor y guardado). No se ha podido comprobar el
+renderizado en un navegador real, compilar el ejecutable en Windows ni probar
+la conexión en un Echo Show 5. El ejecutable se compila durante la instalación.
+Las características dependen de Windows, los controladores, los programas
+instalados y la compatibilidad de Silk. No es una aplicación afiliada a Amazon,
+Elgato, NVIDIA, OBS ni los demás proveedores mencionados.
