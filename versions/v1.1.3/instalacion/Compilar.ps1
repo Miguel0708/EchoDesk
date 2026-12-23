@@ -16,10 +16,12 @@ foreach ($name in $winmds) {
     if (!(Test-Path -LiteralPath $file)) { throw "Faltan los metadatos de Windows necesarios: $name. Se requiere Windows 10/11 actualizado." }
     $references += "/reference:$file"
 }
-foreach ($name in @('System.Runtime.WindowsRuntime.dll','Facades\System.Runtime.dll')) {
-    $file = Join-Path $framework $name
-    if (!(Test-Path -LiteralPath $file)) { throw "Falta la biblioteca de .NET Framework necesaria: $name." }
-    $references += "/reference:$file"
+$references += "/reference:$(Join-Path $framework 'System.Runtime.WindowsRuntime.dll')"
+# Runtime facades are installed in the GAC on normal Windows machines, not necessarily in Framework\Facades.
+foreach ($name in @('System.Runtime','System.Runtime.InteropServices.WindowsRuntime')) {
+    $assembly = [Reflection.Assembly]::Load("$name, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a")
+    if (!$assembly -or !(Test-Path -LiteralPath $assembly.Location)) { throw "Falta la biblioteca de Windows: $name." }
+    $references += "/reference:$($assembly.Location)"
 }
 $source = Join-Path $root 'src\EchoDesk.cs'
 $dashboard = Join-Path $root 'src\dashboard.html'
