@@ -16,7 +16,6 @@ foreach ($name in $winmds) {
     if (!(Test-Path -LiteralPath $file)) { throw "Faltan los metadatos de Windows necesarios: $name. Se requiere Windows 10/11 actualizado." }
     $references += "/reference:$file"
 }
-$references += "/reference:$(Join-Path $framework 'System.Runtime.WindowsRuntime.dll')"
 # Runtime facades are installed in the GAC on normal Windows machines, not necessarily in Framework\Facades.
 foreach ($name in @('System.Runtime','System.Runtime.InteropServices.WindowsRuntime')) {
     $assembly = [Reflection.Assembly]::Load("$name, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a")

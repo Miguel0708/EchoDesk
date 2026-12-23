@@ -217,12 +217,17 @@ namespace EchoDesk {
    return matches[0];
   }
   static T Wait<T>(IAsyncOperation<T> operation) {
-   var task = operation.AsTask();
-   if (!task.Wait(2500)) {
+   // This code executes on a server worker, never the UI thread. Poll the
+   // native WinRT operation directly so no Windows SDK is needed.
+   var timer = Stopwatch.StartNew();
+   while (operation.Status == AsyncStatus.Started && timer.ElapsedMilliseconds < 2500) Thread.Sleep(20);
+   if (operation.Status == AsyncStatus.Started) {
     try { operation.Cancel(); } catch {}
     throw new TimeoutException("Spotify no respondió a tiempo. Comprueba su estado antes de repetir.");
    }
-   return task.GetAwaiter().GetResult();
+   if (operation.Status == AsyncStatus.Completed) return operation.GetResults();
+   if (operation.Status == AsyncStatus.Error) throw new InvalidOperationException("Error de sesión multimedia.", operation.ErrorCode);
+   throw new InvalidOperationException("Windows canceló la acción de Spotify.");
   }
   internal static void Run(string action) {
    try {
