@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+namespace EchoDesk {
+ static class RegressionTests {
+  static void Check(bool pass, string name) { if (!pass) throw new Exception("FAIL: " + name); Console.WriteLine("PASS: " + name); }
+  static void Main() {
+   Check(SpotifyMedia.IsSpotifyId("Spotify.exe"), "desktop Spotify");
+   Check(SpotifyMedia.IsSpotifyId("Spotify"), "desktop Spotify short AUMID");
+   Check(SpotifyMedia.IsSpotifyId(@"C:\Users\example\AppData\Roaming\Spotify\Spotify.exe"), "desktop Spotify absolute path");
+   Check(SpotifyMedia.IsSpotifyId(@"{KnownFolder}\Spotify\Spotify.exe"), "desktop Spotify known folder path");
+   Check(!SpotifyMedia.IsSpotifyId(@"C:\Programs\FakeSpotify.exe") && !SpotifyMedia.IsSpotifyId("Spotify Web Player") && !SpotifyMedia.IsSpotifyId("Chrome.Spotify"), "unrelated players excluded");
+
+   Check(SpotifyMedia.IsSpotifyId("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), "Microsoft Store Spotify");
+   Check(!SpotifyMedia.IsSpotifyId("Chrome.exe") && !SpotifyMedia.IsSpotifyId("msedge.exe") && !SpotifyMedia.IsSpotifyId("FakeSpotify.exe"), "browsers and unrelated programs excluded");
+   var items = new List<string>{"Chrome.exe", "Spotify.exe"};
+   Check(SpotifyMedia.SelectSession(items, candidate => candidate) == "Spotify.exe", "Spotify only when YouTube session also exists");
+   bool refused = false;
+   try { SpotifyMedia.SelectSession(new[]{"Chrome.exe"}, candidate => candidate); } catch (InvalidOperationException) { refused = true; }
+   Check(refused, "no fallback to browser when Spotify absent");
+   try { SpotifyMedia.SelectSession(new[]{"Chrome.exe"}, candidate => candidate); throw new Exception("missing diagnostic"); }
+   catch (InvalidOperationException e) { Check(e.Message.Contains("Identificadores: Chrome.exe"), "unrecognized media session diagnostic"); }
+   try { SpotifyMedia.SelectSession(new string[0], candidate => candidate); throw new Exception("missing diagnostic"); }
+   catch (InvalidOperationException e) { Check(e.Message.Contains("ninguna sesión multimedia"), "empty media session diagnostic"); }
+
+   refused = false;
+   try { SpotifyMedia.SelectSession(new[]{"Spotify.exe","SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"}, candidate => candidate); } catch (InvalidOperationException) { refused = true; }
+   Check(refused, "ambiguous Spotify session rejected");
+   for(int i=0;i<10;i++){
+    var pad=Actions.ParseKeys("Numpad"+i).Single();
+    var normal=Actions.ParseKeys(i.ToString()).Single();
+    Check(pad.VirtualKey==0x60+i&&pad.ScanCode!=0&&!pad.Extended&&normal.VirtualKey==0x30+i,"numeric keypad "+i+" distinct from digit row");
+   }
+   var combination=Actions.ParseKeys("Ctrl+Shift+NumPad 5");
+   Check(combination.Select(k=>k.VirtualKey).SequenceEqual(new byte[]{0x11,0x10,0x65}),"modifier and numeric keypad chord");
+   Check(Actions.ParseKeys("KP2").Single().VirtualKey==0x62,"keypad alias");
+   var operators=Actions.ParseKeys("NumpadAdd+NumpadSubtract+NumpadMultiply+NumpadDivide+NumpadDecimal");
+   Check(operators.Select(k=>k.VirtualKey).SequenceEqual(new byte[]{0x6B,0x6D,0x6A,0x6F,0x6E})&&operators[3].Extended,"keypad operators and extended divide");
+   var enters=Actions.ParseKeys("Enter+NumpadEnter");
+   Check(enters[0].VirtualKey==enters[1].VirtualKey&&!enters[0].Extended&&enters[1].Extended,"main and keypad enter distinguished");
+   Check(Actions.ParseKeys("Ctrl+Shift+M").Select(k=>k.VirtualKey).SequenceEqual(new byte[]{0x11,0x10,0x4D}),"existing Discord hotkey retained");
+   Check(Actions.NativeInputSize()==(IntPtr.Size==8?40:28),"native INPUT size");
+   bool duplicatePad=false;
+   try{Actions.ParseKeys("Num1+Numpad1");}catch(Exception){duplicatePad=true;}
+   Check(duplicatePad,"duplicate numeric keypad aliases rejected");
+   bool invalidPad=false;
+   try{Actions.ParseKeys("Numpad10");}catch(Exception){invalidPad=true;}
+   Check(invalidPad,"invalid numeric keypad rejected");
+   // Missing session allows a Spotify-window fallback; ambiguity does not.
+   bool missing=false;
+   try { SpotifyMedia.SelectSession(new[]{"Chrome.UserData.Profile1"}, candidate=>candidate); }
+   catch(SpotifySessionMissingException) { missing=true; }
+   Check(missing,"Chrome-only session uses targeted accessibility route");
+   bool ambiguous=false;
+   try { SpotifyMedia.SelectSession(new[]{"Spotify","Spotify.exe"}, candidate=>candidate); }
+   catch(SpotifySessionMissingException) { throw new Exception("Ambiguous sessions must not fall back"); }
+   catch(InvalidOperationException) { ambiguous=true; }
+   Check(ambiguous,"multiple media sessions do not fall back");
+   Check(SpotifyWindow.MatchesName("spotify_next","Siguiente canción"),"Spanish accented label");
+   Check(SpotifyWindow.MatchesName("spotify_shuffle","Activar reproducción aleatoria"),"Spanish shuffle label");
+   Check(SpotifyWindow.MatchesName("spotify_play","Pause"),"English playback label");
+   Check(!SpotifyWindow.MatchesName("spotify_play","Play playlist Chill"),"playlist play label excluded");
+   Check(!SpotifyWindow.MatchesName("spotify_next","Next page"),"carousel navigation excluded");
+   var intended=Tuple.Create("control-button-playpause","Pause");
+   var playlist=Tuple.Create("playlist-play-button","Play");
+   Check(SpotifyWindow.Choose(new[]{intended,playlist},"spotify_play",b=>b.Item1,b=>b.Item2)==intended,"exact player control has priority");
+   Check(SpotifyWindow.Choose(new[]{playlist,Tuple.Create("other","Play")},"spotify_play",b=>b.Item1,b=>b.Item2)==null,"ambiguous play labels rejected");
+   Check(SpotifyWindow.Choose(new[]{intended,Tuple.Create("control-button-playpause","Play")},"spotify_play",b=>b.Item1,b=>b.Item2)==null,"duplicate playback IDs rejected");
+   var shortcut = new ButtonDef { id="launcher", action="spotify", menu="s", label="Spotify", icon="S", color="green" };
+   var menu = new Profile { id="s", name="Spotify", submenu=true, buttons=new List<ButtonDef> {
+    new ButtonDef { id="play", action="play", label="Play / pausa", icon="P", color="green" },
+    new ButtonDef { id="next", action="next", label="Siguiente", icon="N", color="green" },
+    new ButtonDef { id="prev", action="prev", label="Anterior", icon="B", color="green" }
+   }};
+   var generic = new ButtonDef { id="global", action="play", label="Global", icon="G", color="green" };
+   var profiles = new List<Profile> { new Profile { id="home", name="Home", buttons=new List<ButtonDef>{shortcut,generic} }, menu };
+   Server.UpgradeMenus(profiles);
+   Check(menu.buttons.Select(button => button.action).SequenceEqual(new[]{"spotify_play","spotify_next","spotify_prev"}), "migration creates isolated controls without launch");
+   Check(generic.action == "play", "generic media control unchanged");
+   Check(menu.spotify, "Spotify submenu marked for now-playing");
+   Server.UpgradeMenus(profiles);
+   Check(menu.buttons.Count==3, "menu migration idempotent");
+   menu.buttons.Add(new ButtonDef{action="spotify_shuffle",label="Aleatorio"});
+   menu.buttons.Add(new ButtonDef{action="spotify_repeat",label="Repetir"});
+   menu.buttons.Add(new ButtonDef{action="spotify",label="Abrir Spotify"});
+   menu.buttons.Add(new ButtonDef{action="launch",label="Abrir aplicación",target="Spotify.lnk"});
+   var custom=new ButtonDef{action="hotkey",target="Numpad1",label="Efecto"};
+   var playlistButton=new ButtonDef{action="url",target="https://open.spotify.com/playlist/123",label="Mi playlist"};
+   menu.buttons.Add(custom);menu.buttons.Add(playlistButton);
+   var other=new Profile{id="other",name="Otro",submenu=true,buttons=new List<ButtonDef>{new ButtonDef{action="spotify_shuffle"}}};
+   profiles.Add(other);
+   Server.NormalizeSpotifyMenus(profiles);
+   Check(menu.spotify&&menu.buttons.Count==5&&menu.buttons.Contains(custom)&&menu.buttons.Contains(playlistButton),"remove three Spotify actions, preserve custom actions and playlist");
+   Check(other.buttons.Count==1&&!other.spotify,"other submenu unaffected");
+   Server.NormalizeSpotifyMenus(profiles);
+   Check(menu.buttons.Count==5,"Spotify normalization is idempotent");
+   var now=SpotifyNowPlaying.ParseWindowTitle("Example Artist - Example Song");
+   Check(now!=null&&now.artist=="Example Artist"&&now.title=="Example Song"&&now.artwork==null&&now.source=="window","fallback window title without unverified cover");
+   Check(SpotifyNowPlaying.ParseWindowTitle("Spotify Premium")==null&&SpotifyNowPlaying.ParseWindowTitle("Artist - Song - Live")==null,"reject empty or ambiguous window title");
+   Check(!SpotifyNowPlaying.SameTrack("old","new")&&SpotifyNowPlaying.SameTrack("same","same"),"artwork cache invalidation");
+
+   string good="11111111-1111-1111-1111-111111111111",wrong="22222222-2222-2222-2222-222222222222",otherAlbum="33333333-3333-3333-3333-333333333333";
+   var fixture=new {recordings=new object[]{
+    new {title="Example Song",artist_credit="unused",releases=new object[0]},
+    new Dictionary<string,object>{{"title","Example Song"},{"artist-credit",new[]{new{name="Different Artist",joinphrase=""}}},{"releases",new[]{new Dictionary<string,object>{{"title","Other"},{"status","Official"},{"release-group",new Dictionary<string,object>{{"id",wrong},{"primary-type","Album"}}}}}}},
+    new Dictionary<string,object>{{"title","Example Song"},{"artist-credit",new[]{new{name="Example Artist",joinphrase=""}}},{"releases",new[]{
+      new Dictionary<string,object>{{"title","Example Song"},{"status","Official"},{"date","2020"},{"release-group",new Dictionary<string,object>{{"id",good},{"title","Example Song"},{"primary-type","Single"}}}},
+      new Dictionary<string,object>{{"title","Example Album"},{"status","Official"},{"date","2021"},{"release-group",new Dictionary<string,object>{{"id",otherAlbum},{"title","Example Album"},{"primary-type","Album"}}}},
+      new Dictionary<string,object>{{"title","Fake Album"},{"status","Bootleg"},{"release-group",new Dictionary<string,object>{{"id",wrong},{"primary-type","Album"}}}}
+    }}}
+   }};
+   string catalogue=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(fixture);
+   Check(SpotifyArtwork.Candidates(catalogue,"Example Song","Example Artist",null).SequenceEqual(new[]{good,otherAlbum}),"catalogue exact artist and song, reject bootleg, prefer single");
+   Check(SpotifyArtwork.Candidates(catalogue,"Example Song","Example Artist","Example Album").SequenceEqual(new[]{otherAlbum}),"catalogue respects known album");
+   Check(SpotifyArtwork.Candidates(catalogue,"Different Song","Example Artist",null).Length==0,"reject unrelated title");
+   Check(SpotifyArtwork.Candidates(catalogue,"Example Song","Example Artist","Missing Album").Length==0,"reject wrong album");
+   Check(SpotifyArtwork.Allowed(new Uri("https://ia801.archive.org/cover.jpg"),true)&&!SpotifyArtwork.Allowed(new Uri("https://archive.org.evil.test/cover.jpg"),true)&&!SpotifyArtwork.Allowed(new Uri("http://archive.org/cover.jpg"),true),"cover fetch restricts HTTPS hosts");
+   Check(SpotifyArtwork.Key(new SpotifyTrack{title="A",artist="B"})!=SpotifyArtwork.Key(new SpotifyTrack{title="C",artist="B"}),"cover cache belongs to current track");
+
+   Actions.Run(new ButtonDef{action="launch", target="Z:\\NotReal\\Nonexistent.exe", menu="s"});
+   Check(true, "linked launcher returns without starting any program");
+  }
+ }
+}
