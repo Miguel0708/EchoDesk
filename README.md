@@ -14,7 +14,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 **Importante:** las versiones originales 1.0 y 1.1 tenían un error de compilación CS0051; la 1.1.1 todavía tenía un conflicto de nombres CS0136. Para instalar utiliza la versión 1.1.3.
 
-La 1.1.3 está disponible en `downloads/`. Su publicación en Releases está pendiente de permisos de GitHub.
+La 1.1.3 está publicada en [Releases](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.1.3), con enlace de descarga al ZIP en `downloads/`.
 
 ## Instalación
 
