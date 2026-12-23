@@ -741,7 +741,7 @@ namespace EchoDesk {
   }
   internal static bool SpotifyAllowed(Uri uri,bool cover){
    if(uri==null||uri.Scheme!="https"||!uri.IsDefaultPort||uri.UserInfo!="")return false;
-   return cover?uri.Host=="i.scdn.co":uri.Host=="open.spotify.com"&&uri.AbsolutePath=="/oembed";
+   return cover?(uri.Host=="i.scdn.co"||uri.Host=="image-cdn-fa.spotifycdn.com"||uri.Host=="image-cdn-ak.spotifycdn.com")&&uri.AbsolutePath.StartsWith("/image/",StringComparison.Ordinal):uri.Host=="open.spotify.com"&&uri.AbsolutePath=="/oembed";
   }
   static byte[] Fetch(Uri uri,bool cover,int limit,bool spotify=false){
    for(int redirect=0;redirect<5;redirect++){
@@ -796,7 +796,8 @@ namespace EchoDesk {
     var uri=new Uri("https://open.spotify.com/oembed?url="+Uri.EscapeDataString("https://open.spotify.com/track/"+id));
     var json=new JavaScriptSerializer{MaxJsonLength=131072,RecursionLimit=16}.Deserialize<Dictionary<string,object>>(Encoding.UTF8.GetString(Fetch(uri,false,131072,true)));
     if(TitleKey(Value(json,"title"))!=TitleKey(title))return new Lookup{Status="Spotify: título no coincide"};
-    Uri image;if(!Uri.TryCreate(Value(json,"thumbnail_url"),UriKind.Absolute,out image)||!SpotifyAllowed(image,true))return new Lookup{Status="Spotify: sin miniatura"};
+    Uri image;if(!Uri.TryCreate(Value(json,"thumbnail_url"),UriKind.Absolute,out image))return new Lookup{Status="Spotify: sin miniatura"};
+    if(!SpotifyAllowed(image,true))return new Lookup{Status="Spotify: servidor de imagen no permitido"};
     var bytes=Fetch(image,true,2097152,true);
     if(!IsCoverImage(bytes))return new Lookup{Status="Spotify: formato no válido"};
     string art=SpotifyNowPlaying.EncodeArtwork(bytes);
