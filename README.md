@@ -6,8 +6,11 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| **1.1 (recomendada)** | Detección de aplicaciones, iconos de Windows, submenús para Spotify, Discord y OBS, y menús personalizados. | [v1.1](versions/v1.1) | [ZIP para Windows](downloads/EchoDesk_1.1_Windows.zip) |
-| 1.0 | Panel inicial, perfiles, botones personalizados, audio, aplicaciones, control del sistema, métricas y vinculación por PIN. | [v1.0](versions/v1.0) | [ZIP para Windows](downloads/EchoDesk_1.0_Windows.zip) |
+| **1.1.1 (recomendada)** | Corrección de compilación CS0051; incluye todas las funciones de 1.1. | [v1.1.1](versions/v1.1.1) | [ZIP para Windows](downloads/EchoDesk_1.1.1_Windows.zip) |
+| 1.1 (histórica) | Detección de aplicaciones, iconos de Windows, submenús para Spotify, Discord y OBS, y menús personalizados. | [v1.1](versions/v1.1) | [ZIP para Windows](downloads/EchoDesk_1.1_Windows.zip) |
+| 1.0 (histórica) | Panel inicial, perfiles, botones personalizados, audio, aplicaciones, control del sistema, métricas y vinculación por PIN. | [v1.0](versions/v1.0) | [ZIP para Windows](downloads/EchoDesk_1.0_Windows.zip) |
+
+**Importante:** las versiones originales 1.0 y 1.1 tenían un error de compilación CS0051. Para instalar utiliza la versión 1.1.1.
 
 ## Instalación
 
@@ -16,8 +19,9 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 3. El instalador compila `EchoDesk.exe` mediante .NET Framework incluido en Windows; no se incluye un ejecutable precompilado.
 4. Conecta el PC y Alexa a la misma red Wi-Fi privada. Abre Silk, introduce la dirección local del configurador y vincula con el PIN.
 
-Si actualizas desde 1.0, el instalador de 1.1 está diseñado para conservar tu configuración.
+Si actualizas desde 1.0, el instalador de 1.1.1 está diseñado para conservar tu configuración.
 
+- [Guía de la versión 1.1.1](versions/v1.1.1/LEEME.txt)
 - [Guía de la versión 1.1](versions/v1.1/LEEME.txt)
 - [Guía de la versión 1.0](versions/v1.0/LEEME.txt)
 
