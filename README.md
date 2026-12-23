@@ -6,13 +6,15 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| **1.1.3 (recomendada)** | Navegación sin robar foco y controles aislados de Spotify mediante sesiones de Windows. | [v1.1.3](versions/v1.1.3) | [ZIP para Windows](https://github.com/Miguel0708/EchoDesk/releases/download/v1.1.3/EchoDesk_1.1.3_Windows.zip) |
+| **1.1.3 (recomendada)** | Navegación sin robar foco y controles aislados de Spotify mediante sesiones de Windows. | [v1.1.3](versions/v1.1.3) | [ZIP para Windows](downloads/EchoDesk_1.1.3_Windows.zip) |
 | 1.1.2 | Correcciones de compilación CS0051 y CS0136; incluye todas las funciones de 1.1. | [v1.1.2](versions/v1.1.2) | [ZIP para Windows](downloads/EchoDesk_1.1.2_Windows.zip) |
 | 1.1.1 (histórica) | Corrección de compilación CS0051; incluye todas las funciones de 1.1. | [v1.1.1](versions/v1.1.1) | [ZIP para Windows](downloads/EchoDesk_1.1.1_Windows.zip) |
 | 1.1 (histórica) | Detección de aplicaciones, iconos de Windows, submenús para Spotify, Discord y OBS, y menús personalizados. | [v1.1](versions/v1.1) | [ZIP para Windows](downloads/EchoDesk_1.1_Windows.zip) |
 | 1.0 (histórica) | Panel inicial, perfiles, botones personalizados, audio, aplicaciones, control del sistema, métricas y vinculación por PIN. | [v1.0](versions/v1.0) | [ZIP para Windows](downloads/EchoDesk_1.0_Windows.zip) |
 
 **Importante:** las versiones originales 1.0 y 1.1 tenían un error de compilación CS0051; la 1.1.1 todavía tenía un conflicto de nombres CS0136. Para instalar utiliza la versión 1.1.3.
+
+La 1.1.3 está disponible en `downloads/`. Su publicación en Releases está pendiente de permisos de GitHub.
 
 ## Instalación
 
