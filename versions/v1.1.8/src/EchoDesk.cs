@@ -659,6 +659,8 @@ namespace EchoDesk {
    return null;
   }
   static string Find(string title,string artist,string album){
+   // The installer uses the Framework compiler; explicitly require TLS 1.2 for the public HTTPS catalogue.
+   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
    string query="recording:"+Quote(title)+" AND artist:"+Quote(artist)+" AND status:official";
    if(!String.IsNullOrWhiteSpace(album))query+=" AND release:"+Quote(album);
    var payload=Fetch(new Uri("https://musicbrainz.org/ws/2/recording/?fmt=json&limit=15&query="+Uri.EscapeDataString(query)),false,2097152);
