@@ -46,3 +46,13 @@ jobs:
             & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --catalog-smoke
             if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
           }
+
+      - name: Consulta real de las tres portadas Spotify (1.2.0)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ($archive.BaseName -eq 'EchoDesk_1.2.0_Windows') {
+            & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --spotify-smoke
+            if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
+          }

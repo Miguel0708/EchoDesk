@@ -6,7 +6,8 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| **1.1.9 (más reciente)** | Corrección de identificación del artista, búsqueda por edición y diagnóstico de portadas. | [v1.1.9](versions/v1.1.9) | [ZIP para Windows](downloads/EchoDesk_1.1.9_Windows.zip) |
+| 1.2.0 (en verificación) | Biblioteca local de portadas, enlaces Spotify y pausa ante HTTP 503. | [v1.2.0](versions/v1.2.0) | [ZIP para Windows](downloads/EchoDesk_1.2.0_Windows.zip) |
+| **1.1.9 (más reciente publicada)** | Corrección de identificación del artista, búsqueda por edición y diagnóstico de portadas. | [v1.1.9](versions/v1.1.9) | [ZIP para Windows](downloads/EchoDesk_1.1.9_Windows.zip) |
 | 1.1.8 | Portada alternativa de catálogo y fondo difuminado dinámico, sin verde fijo. | [v1.1.8](versions/v1.1.8) | [ZIP para Windows](downloads/EchoDesk_1.1.8_Windows.zip) |
 | 1.1.7 | Panel de reproducción de Spotify con portada, canción y artista; controles simplificados. | [v1.1.7](versions/v1.1.7) | [ZIP para Windows](downloads/EchoDesk_1.1.7_Windows.zip) |
 | 1.1.6 | Atajos del teclado numérico para Voicemod, captura de teclas y códigos diferenciados de Windows. | [v1.1.6](versions/v1.1.6) | [ZIP para Windows](downloads/EchoDesk_1.1.6_Windows.zip) |
@@ -31,6 +32,7 @@ Descarga la versión actual desde [GitHub Releases](https://github.com/Miguel070
 
 Si actualizas desde 1.0, el instalador de 1.1.9 está diseñado para conservar tu configuración.
 
+- [Guía de la versión 1.2.0](versions/v1.2.0/LEEME.txt)
 - [Guía de la versión 1.1.9](versions/v1.1.9/LEEME.txt)
 - [Guía de la versión 1.1.8](versions/v1.1.8/LEEME.txt)
 - [Guía de la versión 1.1.7](versions/v1.1.7/LEEME.txt)
