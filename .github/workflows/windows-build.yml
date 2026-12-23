@@ -36,3 +36,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Pruebas de regresion fallidas.' }
           node (Join-Path $root.FullName 'tests\dashboard.test.js')
           if ($LASTEXITCODE -ne 0) { throw 'Prueba del dashboard fallida.' }
+
+      - name: Consulta real del catalogo de portadas (1.1.9)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ($archive.BaseName -eq 'EchoDesk_1.1.9_Windows') {
+            & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --catalog-smoke
+            if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
+          }

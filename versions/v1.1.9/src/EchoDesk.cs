@@ -1,0 +1,893 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.Windows.Automation;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Windows.Foundation;
+using Windows.Media;
+using Windows.Media.Control;
+using Windows.Storage.Streams;
+
+namespace EchoDesk {
+ public class ButtonDef { public string id {get;set;} public string label {get;set;} public string icon {get;set;} public string color {get;set;} public string action {get;set;} public string target {get;set;} public string args {get;set;} public string menu {get;set;} public bool? autoIcon {get;set;} public string image {get;set;} }
+ public class Profile { public string id {get;set;} public string name {get;set;} public List<ButtonDef> buttons {get;set;} public bool submenu {get;set;} public bool spotify {get;set;} }
+ public class Settings { public int schema {get;set;} public string pin {get;set;} public string secret {get;set;} public List<Profile> profiles {get;set;} }
+ internal class AppContext : ApplicationContext {
+  readonly NotifyIcon tray; readonly Server server; readonly Icon trayIcon;
+  public AppContext(Server s, bool silent) { server=s; trayIcon=LoadAppIcon(); var menu=new ContextMenuStrip(); menu.Items.Add("Abrir configurador",null,(o,e)=>Open()); menu.Items.Add("Direcciones y PIN",null,(o,e)=>MessageBox.Show(server.Info(),"EchoDesk",MessageBoxButtons.OK,MessageBoxIcon.Information)); menu.Items.Add("Salir",null,(o,e)=>ExitThread()); tray=new NotifyIcon{Icon=trayIcon,Text="EchoDesk · Control de PC",Visible=true,ContextMenuStrip=menu}; tray.DoubleClick+=(o,e)=>Open(); if(!silent) Open(); }
+  static Icon LoadAppIcon(){try{return Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? (Icon)SystemIcons.Application.Clone();}catch{return (Icon)SystemIcons.Application.Clone();}}
+  void Open(){try{Process.Start(new ProcessStartInfo(server.LocalUrl){UseShellExecute=true});}catch(Exception e){MessageBox.Show(e.Message,"EchoDesk");}}
+  protected override void ExitThreadCore(){tray.Visible=false;tray.Dispose();trayIcon.Dispose();server.Dispose();base.ExitThreadCore();}
+ }
+ static class Program {
+  [STAThread] static void Main(string[] args){ Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); bool first; using(var mutex=new Mutex(true,"Local\\EchoDesk.ControlPC.1",out first)){if(!first){if(!args.Contains("--silent")){try{string p=File.ReadAllText(Path.Combine(Server.Dir,"port.txt")).Trim(); int n; if(Int32.TryParse(p,out n)&&n>=8765&&n<=8784) Process.Start(new ProcessStartInfo("http://127.0.0.1:"+n){UseShellExecute=true});}catch{} }return;} try{using(var s=new Server()){s.Start();Application.Run(new AppContext(s,args.Contains("--silent")));}}catch(Exception e){MessageBox.Show("No se pudo iniciar EchoDesk.\n"+e.Message,"EchoDesk",MessageBoxButtons.OK,MessageBoxIcon.Error);}} }
+ }
+ sealed class Server : IDisposable {
+  public static readonly string Dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EchoDesk","data");
+  readonly object sync=new object(); readonly object actionSync=new object(); readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=2097152,RecursionLimit=32};
+  readonly Dictionary<string,List<DateTime>> attempts=new Dictionary<string,List<DateTime>>(); readonly Queue<DateTime> globalAttempts=new Queue<DateTime>();
+  readonly Semaphore slots=new Semaphore(24,24); readonly byte[] html,brandPng; Settings cfg; Dictionary<string,byte[]> icons=new Dictionary<string,byte[]>(); TcpListener listener; Thread thread; volatile bool disposed; int port; readonly Metrics metrics=new Metrics();
+  public Server(){Directory.CreateDirectory(Dir);html=Resource("dashboard.html");brandPng=Resource("brand.png");Load();icons=AppIcons.Build(cfg.profiles);}
+  static byte[] Resource(string name){using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream(name)){if(s==null)throw new Exception("Falta un recurso de EchoDesk: "+name);using(var m=new MemoryStream()){s.CopyTo(m);return m.ToArray();}}}
+  public string LocalUrl {get{return "http://127.0.0.1:"+port+"/";}}
+  public string[] Addresses(){var a=new List<string>();foreach(var n in NetworkInterface.GetAllNetworkInterfaces()) if(n.OperationalStatus==OperationalStatus.Up) foreach(var u in n.GetIPProperties().UnicastAddresses) if(u.Address.AddressFamily==AddressFamily.InterNetwork && Private(u.Address)) a.Add("http://"+u.Address+":"+port+"/"); return a.Distinct().ToArray();}
+  public string Info(){lock(sync){return "Abre Silk en Alexa e introduce una dirección de tu red Wi-Fi:\n\n"+String.Join("\n",Addresses())+"\n\nPIN: "+cfg.pin+"\n\nConfigurador: "+LocalUrl;}}
+  public void Start(){for(int p=8765;p<=8784;p++){try{listener=new TcpListener(IPAddress.Any,p);listener.Start(32);port=p;break;}catch(SocketException){if(listener!=null)listener.Stop();listener=null;}}if(listener==null)throw new Exception("Todos los puertos 8765–8784 están ocupados."); File.WriteAllText(Path.Combine(Dir,"port.txt"),port.ToString());metrics.Start();thread=new Thread(Accept){IsBackground=true};thread.Start();}
+  public void Dispose(){disposed=true;if(listener!=null)listener.Stop();metrics.Dispose();}
+  static bool Private(IPAddress ip){byte[] b=ip.GetAddressBytes();return b.Length==4 && (b[0]==10 || (b[0]==172&&b[1]>=16&&b[1]<=31)||(b[0]==192&&b[1]==168)||(b[0]==169&&b[1]==254));}
+  static bool LocalPeer(IPAddress ip){if(IPAddress.IsLoopback(ip))return true;if(!Private(ip))return false;byte[] b=ip.GetAddressBytes();foreach(var n in NetworkInterface.GetAllNetworkInterfaces())if(n.OperationalStatus==OperationalStatus.Up)foreach(var u in n.GetIPProperties().UnicastAddresses){if(u.Address.AddressFamily!=AddressFamily.InterNetwork||u.IPv4Mask==null)continue;byte[] a=u.Address.GetAddressBytes(),m=u.IPv4Mask.GetAddressBytes();if(m.All(x=>x==0))continue;bool ok=true;for(int i=0;i<4;i++)if((a[i]&m[i])!=(b[i]&m[i]))ok=false;if(ok)return true;}return false;}
+  bool ValidHost(string h,bool admin){if(String.IsNullOrEmpty(h))return false;h=h.ToLowerInvariant();if(h=="127.0.0.1:"+port||h=="localhost:"+port)return admin;return Addresses().Any(a=>a=="http://"+h+"/");}
+  void Accept(){while(!disposed){try{var c=listener.AcceptTcpClient();if(!slots.WaitOne(0)){c.Close();continue;}ThreadPool.QueueUserWorkItem(o=>{try{using(c){Handle(c);}}catch{}finally{slots.Release();}});}catch(SocketException){if(disposed)return;}catch(ObjectDisposedException){return;}}}
+  static string ReadLine(Stream s,int max){var b=new List<byte>();while(b.Count<=max){int n=s.ReadByte();if(n<0)throw new EndOfStreamException();if(n==10)return Encoding.ASCII.GetString(b.ToArray()).TrimEnd('\r');b.Add((byte)n);}throw new InvalidDataException();}
+  static byte[] ReadBody(Stream s,int len){var b=new byte[len];int n=0;while(n<len){int read=s.Read(b,n,len-n);if(read==0)throw new EndOfStreamException();n+=read;}return b;}
+  static void Send(Stream s,int code,string type,byte[] data,string cookie=null){string status=code==200?"OK":code==400?"Bad Request":code==401?"Unauthorized":code==403?"Forbidden":code==404?"Not Found":code==429?"Too Many Requests":code==500?"Internal Server Error":"Error";string h="HTTP/1.1 "+code+" "+status+"\r\nContent-Type: "+type+"\r\nContent-Length: "+data.Length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n"+(cookie==null?"":"Set-Cookie: "+cookie+"\r\n")+"\r\n";byte[] header=Encoding.ASCII.GetBytes(h);s.Write(header,0,header.Length);s.Write(data,0,data.Length);}
+  void Reply(Stream s,int code,object obj,string cookie=null){byte[] b;lock(sync)b=Encoding.UTF8.GetBytes(json.Serialize(obj));Send(s,code,"application/json; charset=utf-8",b,cookie);}
+  void Err(Stream s,int code,string msg){Reply(s,code,new{ok=false,error=msg});}
+  void Handle(TcpClient c){c.ReceiveTimeout=5000;c.SendTimeout=5000;var ip=((IPEndPoint)c.Client.RemoteEndPoint).Address;bool admin=IPAddress.IsLoopback(ip);using(var stream=c.GetStream()){if(!LocalPeer(ip)){Err(stream,403,"Solo disponible en tu red local.");return;}string[] request=ReadLine(stream,2048).Split(' ');if(request.Length!=3||!request[1].StartsWith("/")){Err(stream,400,"Solicitud inválida.");return;}string method=request[0],path=request[1].Split('?')[0];var h=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);int total=0;for(;;){string l=ReadLine(stream,4096);total+=l.Length;if(total>16384){Err(stream,400,"Encabezados demasiado grandes.");return;}if(l=="")break;int idx=l.IndexOf(':');if(idx<1){Err(stream,400,"Solicitud inválida.");return;}string k=l.Substring(0,idx).Trim();if(h.ContainsKey(k)){Err(stream,400,"Encabezado duplicado.");return;}h[k]=l.Substring(idx+1).Trim();}string host=Get(h,"Host");if(!ValidHost(host,admin)){Err(stream,403,"Dirección no permitida.");return;}bool authorized=admin||Authorized(Get(h,"Cookie"));
+   if(method=="GET"){
+    if(path=="/"){Send(stream,200,"text/html; charset=utf-8",html);return;}
+    if(path=="/brand.png"){Send(stream,200,"image/png",brandPng);return;}
+    if(path=="/api/session"){Reply(stream,200,new{ok=true,admin=admin,authorized=authorized,version="1.1.9",device=Environment.MachineName});return;}
+    if(!authorized){Err(stream,401,"Vincula el dispositivo primero.");return;}
+    if(path=="/api/state"){lock(sync){var profiles=cfg.profiles.Select(p=>new{id=p.id,name=p.name,submenu=p.submenu,spotify=p.spotify,buttons=p.buttons.Select(b=>new{id=b.id,label=b.label,icon=b.icon,color=b.color,action=b.action,menu=b.menu,image=b.image}).ToArray()}).ToArray();Reply(stream,200,new{ok=true,profiles=profiles,metrics=metrics.Snapshot()});}return;}
+    if(path=="/api/spotify"){Reply(stream,200,new{ok=true,track=SpotifyNowPlaying.Get()});return;}
+    if(path.StartsWith("/api/icon/",StringComparison.Ordinal)){byte[] icon;lock(sync)icons.TryGetValue(path.Substring(10),out icon);if(icon==null){Err(stream,404,"Icono no disponible.");return;}Send(stream,200,"image/png",icon);return;}
+    if(path=="/api/admin/catalog"&&admin){Reply(stream,200,new{ok=true,apps=AppIcons.Catalog()});return;}
+    if(path=="/api/admin"&&admin){lock(sync)Reply(stream,200,new{ok=true,pin=cfg.pin,addresses=Addresses(),profiles=cfg.profiles});return;}
+    Err(stream,404,"No encontrado.");return;
+   }
+   if(method!="POST"||Get(h,"X-EchoDesk")!="1"||!Get(h,"Content-Type").StartsWith("application/json",StringComparison.OrdinalIgnoreCase)||h.ContainsKey("Transfer-Encoding")){Err(stream,403,"Solicitud no permitida.");return;}
+   string origin=Get(h,"Origin");if(origin!=""&&origin!="http://"+host){Err(stream,403,"Origen no permitido.");return;}
+   int length;if(!Int32.TryParse(Get(h,"Content-Length"),out length)||length<2||length>1048576){Err(stream,400,"Tamaño inválido.");return;}
+   Dictionary<string,object> body;try{string raw=Encoding.UTF8.GetString(ReadBody(stream,length));lock(sync)body=json.Deserialize<Dictionary<string,object>>(raw);if(body==null)throw new Exception();}catch{Err(stream,400,"Datos inválidos.");return;}
+   if(path=="/api/pair"){if(admin){Reply(stream,200,new{ok=true});return;}lock(sync){string key=ip.ToString();DateTime now=DateTime.UtcNow;foreach(var old in attempts.Keys.ToArray()){attempts[old].RemoveAll(x=>x<now.AddMinutes(-5));if(attempts[old].Count==0)attempts.Remove(old);}while(globalAttempts.Count>0&&globalAttempts.Peek()<now.AddMinutes(-5))globalAttempts.Dequeue();List<DateTime> list;if(!attempts.TryGetValue(key,out list))attempts[key]=list=new List<DateTime>();if(list.Count>=6||globalAttempts.Count>=24){Err(stream,429,"Demasiados intentos. Espera cinco minutos.");return;}list.Add(now);globalAttempts.Enqueue(now);if(!Constant(Str(body,"pin"),cfg.pin)){Err(stream,401,"PIN incorrecto.");return;}attempts.Remove(key);Reply(stream,200,new{ok=true},"ed_session="+Token()+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000");return;}}
+   if(!authorized){Err(stream,401,"La vinculación expiró.");return;}
+   if(path=="/api/logout"){Reply(stream,200,new{ok=true},"ed_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");return;}
+   if(path=="/api/action"){ButtonDef b;lock(sync)b=cfg.profiles.SelectMany(p=>p.buttons).FirstOrDefault(x=>x.id==Str(body,"id"));if(b==null){Err(stream,404,"Botón no encontrado.");return;}if((b.action=="shutdown"||b.action=="restart"||b.action=="sleep")&&(!body.ContainsKey("confirm")||!(body["confirm"] is bool)||!(bool)body["confirm"])){Err(stream,400,"Confirma esta acción.");return;}try{lock(actionSync)Actions.Run(b);Reply(stream,200,new{ok=true,message=b.label+" · enviado"});}catch(Exception e){Err(stream,500,e.Message);}return;}
+   if(!admin){Err(stream,403,"Edita los botones desde tu PC.");return;}
+   if(path=="/api/admin/icon"){try{var b=new ButtonDef{action=Str(body,"action"),target=Str(body,"target"),autoIcon=true};byte[] png=AppIcons.ForButton(b);Reply(stream,200,new{ok=true,image=png==null?null:"data:image/png;base64,"+Convert.ToBase64String(png)});}catch{Reply(stream,200,new{ok=true,image=(string)null});}return;}
+   if(path=="/api/admin/browse"){try{string file=AppIcons.PickFile();Reply(stream,200,new{ok=true,path=file});}catch(Exception e){Err(stream,500,e.Message);}return;}
+   if(path=="/api/admin/save"){try{List<Profile> profiles;lock(sync)profiles=json.ConvertToType<List<Profile>>(body["profiles"]);Validate(profiles);NormalizeSpotifyMenus(profiles);Validate(profiles);var newIcons=AppIcons.Build(profiles);lock(sync){var replacement=new Settings{schema=4,pin=cfg.pin,secret=cfg.secret,profiles=profiles};Persist(replacement);cfg=replacement;icons=newIcons;}Reply(stream,200,new{ok=true,profiles=profiles});}catch(Exception e){Err(stream,400,e.Message);}return;}
+   if(path=="/api/admin/rotate"){lock(sync){var replacement=new Settings{schema=4,pin=Pin(),secret=RandomHex(32),profiles=cfg.profiles};Persist(replacement);cfg=replacement;attempts.Clear();globalAttempts.Clear();Reply(stream,200,new{ok=true,pin=cfg.pin});}return;}
+   Err(stream,404,"No encontrado.");
+  }}
+  static string Get(Dictionary<string,string> d,string key){string v;return d.TryGetValue(key,out v)?v:"";}
+  static string Str(Dictionary<string,object> d,string key){object v;return d.TryGetValue(key,out v)&&v!=null?Convert.ToString(v):"";}
+  static string RandomHex(int n){byte[] b=new byte[n];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(b);return BitConverter.ToString(b).Replace("-","").ToLowerInvariant();}
+  static string Pin(){byte[] b=new byte[4];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(b);return (BitConverter.ToUInt32(b,0)%1000000).ToString("D6");}
+  static bool Constant(string a,string b){if(a==null||b==null||a.Length!=b.Length)return false;int v=0;for(int i=0;i<a.Length;i++)v|=a[i]^b[i];return v==0;}
+  string Sign(string payload){using(var h=new HMACSHA256(Encoding.UTF8.GetBytes(cfg.secret)))return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(payload))).Replace("-","").ToLowerInvariant();}
+  string Token(){string p=DateTime.UtcNow.AddDays(30).Ticks.ToString()+"."+RandomHex(16);return p+"."+Sign(p);}
+  bool Authorized(string cookies){lock(sync){foreach(string c in cookies.Split(';')){string p=c.Trim();if(!p.StartsWith("ed_session="))continue;string[] a=p.Substring(11).Split('.');long ticks;if(a.Length!=3||!Int64.TryParse(a[0],out ticks)||ticks<DateTime.UtcNow.Ticks||ticks>DateTime.UtcNow.AddDays(31).Ticks)continue;if(Constant(a[2],Sign(a[0]+"."+a[1])))return true;}return false;}}
+  void Load(){lock(sync){string p=Path.Combine(Dir,"settings.json");if(File.Exists(p)){try{cfg=json.Deserialize<Settings>(File.ReadAllText(p));if(cfg==null||cfg.pin==null||cfg.pin.Length!=6||String.IsNullOrEmpty(cfg.secret))throw new Exception();if(cfg.schema<4){if(cfg.schema<2)AddApplicationMenus(cfg.profiles);Validate(cfg.profiles);if(cfg.schema<3)UpgradeMenus(cfg.profiles);NormalizeSpotifyMenus(cfg.profiles);cfg.schema=4;Validate(cfg.profiles);File.Copy(p,p+".before-1.1.7",true);Persist(cfg);}else Validate(cfg.profiles);return;}catch{File.Copy(p,p+".invalid-"+DateTime.Now.ToString("yyyyMMddHHmmss"),true);}}cfg=new Settings{schema=4,pin=Pin(),secret=RandomHex(32),profiles=Defaults()};AddApplicationMenus(cfg.profiles);UpgradeMenus(cfg.profiles);NormalizeSpotifyMenus(cfg.profiles);Persist(cfg);}}
+  void Persist(Settings s){string p=Path.Combine(Dir,"settings.json"),t=p+".tmp";File.WriteAllText(t,json.Serialize(s),new UTF8Encoding(false));if(File.Exists(p))File.Replace(t,p,null);else File.Move(t,p);}
+  static void Validate(List<Profile> profiles){if(profiles==null||profiles.Count<1||profiles.Count>24)throw new Exception("Crea entre 1 y 24 perfiles.");var ids=new HashSet<string>();foreach(var p in profiles){if(p==null||String.IsNullOrWhiteSpace(p.id)||p.id.Length>64||!ids.Add(p.id)||String.IsNullOrWhiteSpace(p.name)||p.name.Length>24||p.buttons==null||p.buttons.Count>24)throw new Exception("Perfil inválido (máximo 24 botones).");foreach(var b in p.buttons){if(b==null||String.IsNullOrWhiteSpace(b.id)||b.id.Length>64||!ids.Add(b.id)||String.IsNullOrWhiteSpace(b.label)||b.label.Length>28||String.IsNullOrWhiteSpace(b.icon)||b.icon.Length>12||!Actions.Colors.Contains(b.color)||!Actions.Types.Contains(b.action)||(b.target??"").Length>1024||(b.args??"").Length>1024)throw new Exception("Hay un botón inválido.");if(new[]{"launch","hotkey","url","command","appfolder"}.Contains(b.action)&&String.IsNullOrWhiteSpace(b.target))throw new Exception("Falta el destino de "+b.label);if(b.action=="url"){Uri u;if(!Uri.TryCreate(b.target,UriKind.Absolute,out u)||(u.Scheme!="https"&&u.Scheme!="http"))throw new Exception("La URL debe comenzar por http:// o https://");}if(b.action=="hotkey")Actions.ParseKeys(b.target);if(b.action=="appfolder"&&!AppIcons.ValidAppId(b.target))throw new Exception("Aplicación de Windows inválida.");if(!String.IsNullOrEmpty(b.menu)&&!profiles.Any(x=>x!=null&&x.submenu&&x.id==b.menu&&x.id!=p.id))throw new Exception("El submenú de "+b.label+" no existe o es inválido.");if(b.action=="menu"&&String.IsNullOrEmpty(b.menu))throw new Exception("Selecciona un submenú para "+b.label);}}if(!profiles.Any(p=>!p.submenu))throw new Exception("Debe existir al menos un perfil principal.");}
+  static ButtonDef B(string label,string icon,string color,string action,string target="",string args=""){return new ButtonDef{id=Guid.NewGuid().ToString("N"),label=label,icon=icon,color=color,action=action,target=target,args=args};}
+  static Profile P(string name,params ButtonDef[] b){return new Profile{id=Guid.NewGuid().ToString("N"),name=name,buttons=b.ToList()};}
+  static void AddApplicationMenus(List<Profile> profiles) {
+   if (profiles == null) return;
+   var mainProfiles = profiles.ToList();
+   foreach (string kind in new[] { "spotify", "discord" }) {
+    var launchers = mainProfiles
+     .Where(mainProfile => mainProfile != null && mainProfile.buttons != null)
+     .SelectMany(mainProfile => mainProfile.buttons)
+     .Where(launcher => launcher != null && launcher.action == kind && String.IsNullOrEmpty(launcher.menu))
+     .ToList();
+    if (launchers.Count == 0 || profiles.Count >= 24) continue;
+    Profile submenuProfile = kind == "spotify"
+     ? P("Spotify",
+        B("Anterior", "◀", "green", "spotify_prev"),
+        B("Play / pausa", "▶", "green", "spotify_play"),
+        B("Siguiente", "▶|", "green", "spotify_next"),
+        B("Volumen +", "＋", "cyan", "volup"),
+        B("Volumen −", "−", "cyan", "voldown"))
+     : P("Discord",
+        B("Mute / unmute", "●", "rose", "discord_mute"),
+        B("Ensordecer", "◉", "violet", "discord_deafen"),
+        B("Volumen +", "＋", "cyan", "volup"),
+        B("Volumen −", "−", "cyan", "voldown"));
+    submenuProfile.submenu = true;
+    submenuProfile.spotify = kind == "spotify";
+    profiles.Add(submenuProfile);
+    foreach (var launcherButton in launchers) launcherButton.menu = submenuProfile.id;
+   }
+  }
+  internal static void UpgradeMenus(List<Profile> profiles) {
+   var links = profiles.SelectMany(profile => profile.buttons)
+    .Where(button => !String.IsNullOrEmpty(button.menu) && Actions.IsLauncher(button.action)).ToList();
+   foreach (var link in links) {
+    var submenu = profiles.FirstOrDefault(profile => profile.submenu && profile.id == link.menu);
+    if (submenu == null) continue;
+    bool spotify = IsSpotifyLauncher(link);
+    if (spotify) {
+     submenu.spotify=true;
+     foreach (var control in submenu.buttons) {
+      if (control.action == "play") control.action = "spotify_play";
+      else if (control.action == "next") control.action = "spotify_next";
+      else if (control.action == "prev") control.action = "spotify_prev";
+      else if (control.action == "volup" && control.label == "Volumen +") control.label = "Volumen PC +";
+      else if (control.action == "voldown" && control.label == "Volumen −") control.label = "Volumen PC −";
+     }
+    }
+    if (spotify) continue;
+    if (submenu.buttons.Count < 24 && !submenu.buttons.Any(button => String.IsNullOrEmpty(button.menu) &&
+        button.action == link.action && (button.target ?? "") == (link.target ?? "") && (button.args ?? "") == (link.args ?? ""))) {
+     var open = B(("Abrir " + link.label).Substring(0, Math.Min(28, 6 + link.label.Length)),
+       link.icon, link.color, link.action, link.target ?? "", link.args ?? "");
+     open.autoIcon = link.autoIcon;
+     submenu.buttons.Add(open);
+    }
+   }
+  }
+  internal static bool IsSpotifyLauncher(ButtonDef button){
+   if(button.action=="spotify")return true;
+   if(button.action!="launch"&&button.action!="appfolder"&&button.action!="url"&&button.action!="command")return false;
+   string label=button.label??"",target=button.target??"";
+   return String.Equals(label,"Spotify",StringComparison.OrdinalIgnoreCase)||
+    String.Equals(label,"Abrir Spotify",StringComparison.OrdinalIgnoreCase)||
+    target.IndexOf("Spotify.exe",StringComparison.OrdinalIgnoreCase)>=0||
+    target.IndexOf("SpotifyAB.SpotifyMusic_",StringComparison.OrdinalIgnoreCase)>=0||
+    target.IndexOf("Spotify.lnk",StringComparison.OrdinalIgnoreCase)>=0||
+    String.Equals(target,"spotify:",StringComparison.OrdinalIgnoreCase)||
+    String.Equals(target.TrimEnd('/'),"https://open.spotify.com",StringComparison.OrdinalIgnoreCase);
+  }
+  internal static void NormalizeSpotifyMenus(List<Profile> profiles){
+   var linked=new HashSet<string>(profiles.SelectMany(p=>p.buttons)
+     .Where(b=>!String.IsNullOrEmpty(b.menu)&&IsSpotifyLauncher(b)).Select(b=>b.menu));
+   foreach(var profile in profiles){
+    if(!profile.submenu){profile.spotify=false;continue;}
+    if(profile.spotify||linked.Contains(profile.id)||String.Equals(profile.name,"Spotify",StringComparison.OrdinalIgnoreCase)||
+       profile.buttons.Any(b=>b.action=="spotify_play"||b.action=="spotify_next"||b.action=="spotify_prev")){
+     profile.spotify=true;
+     // Remove only these Spotify controls inside its submenu. Other
+     // application launchers, custom buttons and the main Spotify tile stay.
+     profile.buttons.RemoveAll(b=>b.action=="spotify_shuffle"||b.action=="spotify_repeat"||
+      (String.IsNullOrEmpty(b.menu)&&String.IsNullOrEmpty(b.args)&&IsSpotifyLauncher(b)));
+     foreach(var b in profile.buttons){
+      if(b.action=="play")b.action="spotify_play";
+      else if(b.action=="next")b.action="spotify_next";
+      else if(b.action=="prev")b.action="spotify_prev";
+     }
+    }
+   }
+  }
+  static List<Profile> Defaults(){return new List<Profile>{P("Inicio",B("Spotify","♫","green","spotify"),B("Discord","◉","violet","discord"),B("Steam","◈","blue","steam"),B("Fortnite","F","purple","fortnite"),B("Volumen +","＋","cyan","volup"),B("Volumen −","−","cyan","voldown"),B("Silencio","♪","amber","mute"),B("Play / pausa","▶","green","play")),P("Audio",B("Anterior","◀","blue","prev"),B("Play / pausa","▶","green","play"),B("Siguiente","▶|","blue","next"),B("Micrófono","●","rose","mic"),B("Volumen +","＋","cyan","volup"),B("Volumen −","−","cyan","voldown"),B("Silencio","♪","amber","mute")),P("Streaming",B("Abrir OBS","OBS","violet","obs"),B("Escena 1","1","blue","hotkey","Ctrl+Shift+F1"),B("Escena 2","2","blue","hotkey","Ctrl+Shift+F2"),B("Escena 3","3","blue","hotkey","Ctrl+Shift+F3"),B("Micrófono","●","rose","mic")),P("Sistema",B("Explorador","▣","blue","explorer"),B("Administrador","▥","cyan","taskmgr"),B("Bloquear","▦","violet","lock"),B("Suspender","☾","amber","sleep"),B("Reiniciar","↻","amber","restart"),B("Apagar","⏻","rose","shutdown"),B("Cancelar apagado","×","green","cancelshutdown"))};}
+ }
+ public class DetectedApp { public string name {get;set;} public string action {get;set;} public string target {get;set;} public string template {get;set;} }
+ static class AppIcons {
+  const string FolderPrefix="shell:AppsFolder\\";
+  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct SHFILEINFO { public IntPtr hIcon;public int iIcon;public uint dwAttributes;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=260)]public string szDisplayName;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=80)]public string szTypeName; }
+  [DllImport("shell32.dll",CharSet=CharSet.Unicode,EntryPoint="SHGetFileInfoW")] static extern IntPtr ShellInfo(string path,uint attrs,out SHFILEINFO info,uint cb,uint flags);
+  [DllImport("shell32.dll",CharSet=CharSet.Unicode,EntryPoint="SHGetFileInfoW")] static extern IntPtr ShellInfoPidl(IntPtr pidl,uint attrs,out SHFILEINFO info,uint cb,uint flags);
+  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHParseDisplayName(string name,IntPtr binding,out IntPtr pidl,uint mask,out uint attrs);
+  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+  static T Sta<T>(Func<T> f){if(Thread.CurrentThread.GetApartmentState()==ApartmentState.STA)return f();T result=default(T);Exception failure=null;var t=new Thread(()=>{try{result=f();}catch(Exception ex){failure=ex;}});t.IsBackground=true;t.SetApartmentState(ApartmentState.STA);t.Start();t.Join();if(failure!=null)throw failure;return result;}
+  public static bool ValidAppId(string id){if(String.IsNullOrEmpty(id)||!id.StartsWith(FolderPrefix,StringComparison.OrdinalIgnoreCase)||id.Length>1024)return false;string s=id.Substring(FolderPrefix.Length);return s.Length>0&&s.All(c=>Char.IsLetterOrDigit(c)||"._!{}-".IndexOf(c)>=0);}
+  static string Template(string name,string path){string s=(name+" "+path).ToLowerInvariant();if(s.Contains("spotify"))return "spotify";if(s.Contains("discord"))return "discord";if(s.Contains("obs studio")||s.Contains("obs-studio")||s.Contains("obs64.exe"))return "obs";if(s.Contains("steam"))return "steam";if(s.Contains("fortnite"))return "fortnite";return "custom";}
+  static List<DetectedApp> Shortcuts(){var apps=new List<DetectedApp>();var roots=new[]{Environment.GetFolderPath(Environment.SpecialFolder.Programs),Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)};foreach(var root in roots.Distinct()){if(String.IsNullOrEmpty(root)||!Directory.Exists(root))continue;try{bool desktop=root==roots[2]||root==roots[3];foreach(var path in Directory.EnumerateFiles(root,"*.*",desktop?SearchOption.TopDirectoryOnly:SearchOption.AllDirectories)){string ext=Path.GetExtension(path).ToLowerInvariant();if(ext!=".lnk"&&ext!=".url")continue;string name=Path.GetFileNameWithoutExtension(path);if(name.Length==0||name.Length>120||name.IndexOf("uninstall",StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("desinstalar",StringComparison.OrdinalIgnoreCase)>=0)continue;apps.Add(new DetectedApp{name=name,action="launch",target=path,template=Template(name,path)});if(apps.Count>=400)break;}}catch{}if(apps.Count>=400)break;}return apps;}
+  public static List<DetectedApp> Catalog(){var list=Shortcuts();try{using(var p=new Process()){p.StartInfo=new ProcessStartInfo("powershell.exe","-NoLogo -NoProfile -NonInteractive -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -InputObject @(Get-StartApps | Select-Object Name,AppID) -Compress\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8};p.Start();var task=p.StandardOutput.ReadToEndAsync();if(p.WaitForExit(7000)&&task.Wait(1000)){var serializer=new JavaScriptSerializer{MaxJsonLength=400000};var rows=serializer.Deserialize<List<Dictionary<string,object>>>(task.Result);if(rows!=null)foreach(var row in rows){if(!row.ContainsKey("Name")||!row.ContainsKey("AppID"))continue;string name=Convert.ToString(row["Name"]),target=FolderPrefix+Convert.ToString(row["AppID"]);if(String.IsNullOrWhiteSpace(name)||name.Length>120||!ValidAppId(target))continue;list.Add(new DetectedApp{name=name,action="appfolder",target=target,template=Template(name,target)});if(list.Count>=600)break;}}else try{p.Kill();}catch{}}}catch{}return list.GroupBy(a=>a.name,StringComparer.CurrentCultureIgnoreCase).Select(g=>g.First()).OrderBy(a=>a.name,StringComparer.CurrentCultureIgnoreCase).Take(400).ToList();}
+  static string Resolve(ButtonDef b,List<DetectedApp> shortcuts){if(b.autoIcon==false)return null;string action=b.action??"";if(action=="launch"||action=="command"||action=="appfolder"){string p=Environment.ExpandEnvironmentVariables(b.target??"");if(ValidAppId(p))return p;if(!Path.IsPathRooted(p)||p.StartsWith("\\\\"))return null;return File.Exists(p)?p:null;}
+   string pf=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),pf86=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),roam=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);var candidates=new List<string>();switch(action){case "spotify":candidates.Add(Path.Combine(roam,"Spotify","Spotify.exe"));candidates.Add(Path.Combine(local,"Spotify","Spotify.exe"));break;case "discord":try{string d=Path.Combine(local,"Discord");if(Directory.Exists(d))foreach(string sub in Directory.GetDirectories(d,"app-*",SearchOption.TopDirectoryOnly).OrderByDescending(x=>x)){candidates.Add(Path.Combine(sub,"Discord.exe"));}}catch{}break;case "steam":candidates.Add(Path.Combine(pf86,"Steam","steam.exe"));break;case "fortnite":candidates.Add(Path.Combine(pf,"Epic Games","Fortnite","FortniteGame","Binaries","Win64","FortniteClient-Win64-Shipping.exe"));break;case "obs":candidates.Add(Path.Combine(pf,"obs-studio","bin","64bit","obs64.exe"));break;case "explorer":candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"));break;case "taskmgr":candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"taskmgr.exe"));break;default:return null;}
+   string file=candidates.FirstOrDefault(File.Exists);if(file!=null)return file;var link=shortcuts.FirstOrDefault(x=>x.template==action);return link==null?null:link.target;}
+  static byte[] Extract(string path){if(String.IsNullOrEmpty(path))return null;SHFILEINFO info=new SHFILEINFO();IntPtr pidl=IntPtr.Zero;try{uint cb=(uint)Marshal.SizeOf(typeof(SHFILEINFO));IntPtr result;if(ValidAppId(path)){uint attrs;if(SHParseDisplayName(path,IntPtr.Zero,out pidl,0,out attrs)!=0||pidl==IntPtr.Zero)return null;result=ShellInfoPidl(pidl,0,out info,cb,0x100|0x8);}else result=ShellInfo(path,0,out info,cb,0x100);if(result==IntPtr.Zero||info.hIcon==IntPtr.Zero)return null;using(var icon=(Icon)Icon.FromHandle(info.hIcon).Clone())using(var bmp=icon.ToBitmap())using(var m=new MemoryStream()){bmp.Save(m,System.Drawing.Imaging.ImageFormat.Png);return m.ToArray();}}catch{return null;}finally{if(info.hIcon!=IntPtr.Zero)DestroyIcon(info.hIcon);if(pidl!=IntPtr.Zero)Marshal.FreeCoTaskMem(pidl);}}
+  public static byte[] ForButton(ButtonDef b){return Sta(()=>{try{return Extract(Resolve(b,Shortcuts()));}catch{return null;}});}
+  public static Dictionary<string,byte[]> Build(List<Profile> profiles){return Sta(()=>{var map=new Dictionary<string,byte[]>();var cache=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);var shortcuts=Shortcuts();foreach(var b in profiles.SelectMany(p=>p.buttons)){b.image=null;try{string path=Resolve(b,shortcuts);if(String.IsNullOrEmpty(path))continue;byte[] png;if(!cache.TryGetValue(path,out png)){png=Extract(path);cache[path]=png;}if(png==null||png.Length==0)continue;string key;using(var sha=SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(png)).Replace("-","").ToLowerInvariant();map[key]=png;b.image="/api/icon/"+key;}catch{}}return map;});}
+  public static string PickFile(){return Sta(()=>{using(var owner=new Form{TopMost=true,ShowInTaskbar=false,Opacity=0,Width=1,Height=1,StartPosition=FormStartPosition.CenterScreen})using(var dialog=new OpenFileDialog{Title="Elige un acceso directo o aplicación",Filter="Aplicaciones y accesos directos (*.exe;*.lnk;*.url)|*.exe;*.lnk;*.url|Todos los archivos (*.*)|*.*",InitialDirectory=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),CheckFileExists=true,DereferenceLinks=false,Multiselect=false}){owner.Show();owner.Activate();return dialog.ShowDialog(owner)==DialogResult.OK?dialog.FileName:null;}});}
+ }
+ static class Actions {
+  public static readonly string[] Colors={"blue","cyan","green","violet","purple","amber","rose","slate"};
+  public static readonly string[] Types={"spotify","discord","steam","fortnite","obs","volup","voldown","mute","play","next","prev","mic","explorer","taskmgr","lock","sleep","restart","shutdown","cancelshutdown","hotkey","launch","url","command","appfolder","menu","spotify_play","spotify_next","spotify_prev","spotify_shuffle","spotify_repeat","discord_mute","discord_deafen"};
+  [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+  [DllImport("user32.dll")] static extern bool LockWorkStation();
+  static bool DiscordRunning(){foreach(string name in new[]{"Discord","DiscordCanary","DiscordPTB"}){var ps=Process.GetProcessesByName(name);bool found=ps.Length>0;foreach(var p in ps)p.Dispose();if(found)return true;}return false;}
+  static void Key(byte v){keybd_event(v,0,0,UIntPtr.Zero);keybd_event(v,0,2,UIntPtr.Zero);}
+  static void Open(string target,string args="",string cwd=null){var psi=new ProcessStartInfo(Environment.ExpandEnvironmentVariables(target),Environment.ExpandEnvironmentVariables(args??"")){UseShellExecute=true};if(!String.IsNullOrEmpty(cwd))psi.WorkingDirectory=cwd;Process.Start(psi);}
+  static void UriOrWeb(string uri,string fallback){try{Open(uri);}catch{Open(fallback);}}
+  static string PF(string sub){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),sub);}
+  internal struct HotkeyKey {
+   internal readonly byte VirtualKey,ScanCode;
+   internal readonly bool Extended;
+   internal HotkeyKey(byte vk,byte scan=0,bool extended=false){VirtualKey=vk;ScanCode=scan;Extended=extended;}
+   internal int Identity {get{return VirtualKey|(Extended?0x100:0);}}
+  }
+  // INPUT must include the largest union member (MOUSEINPUT) to have the
+  // correct native size on both x86 and x64, even for keyboard-only events.
+  [StructLayout(LayoutKind.Sequential)] struct KeyboardInput {public ushort vk,scan;public uint flags,time;public UIntPtr extra;}
+  [StructLayout(LayoutKind.Sequential)] struct MouseInput {public int dx,dy;public uint data,flags,time;public UIntPtr extra;}
+  [StructLayout(LayoutKind.Sequential)] struct HardwareInput {public uint message;public ushort low,high;}
+  [StructLayout(LayoutKind.Explicit)] struct InputUnion {
+   [FieldOffset(0)] public KeyboardInput keyboard;
+   [FieldOffset(0)] public MouseInput mouse;
+   [FieldOffset(0)] public HardwareInput hardware;
+  }
+  [StructLayout(LayoutKind.Sequential)] struct NativeInput {public uint type;public InputUnion input;}
+  [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,NativeInput[] inputs,int size);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code,uint mapType);
+  static readonly byte[] NumpadScans={0x52,0x4F,0x50,0x51,0x4B,0x4C,0x4D,0x47,0x48,0x49};
+  static HotkeyKey ParseKey(string raw){
+   string k=raw.Trim().ToUpperInvariant().Replace(" ","").Replace("_","");
+   // Preserve ordinary digits (0x30–0x39). Numpad0–9 are separate
+   // Windows virtual keys 0x60–0x69, with their physical scan codes.
+   foreach(string prefix in new[]{"NUMPAD","KEYPAD","NUM","KP"}){
+    if(k.StartsWith(prefix)&&k.Length==prefix.Length+1&&k[prefix.Length]>='0'&&k[prefix.Length]<='9'){
+     int i=k[prefix.Length]-'0';return new HotkeyKey((byte)(0x60+i),NumpadScans[i]);
+    }
+   }
+   switch(k){
+    case "NUMPADADD":case "NUMPADPLUS":case "ADD":return new HotkeyKey(0x6B,0x4E);
+    case "NUMPADSUBTRACT":case "NUMPADMINUS":case "NUMPAD-":case "SUBTRACT":return new HotkeyKey(0x6D,0x4A);
+    case "NUMPADMULTIPLY":case "NUMPAD*":case "MULTIPLY":return new HotkeyKey(0x6A,0x37);
+    case "NUMPADDIVIDE":case "NUMPAD/":case "DIVIDE":return new HotkeyKey(0x6F,0x35,true);
+    case "NUMPADDECIMAL":case "NUMPADCOMMA":case "NUMPAD.":case "NUMPAD,":case "DECIMAL":return new HotkeyKey(0x6E,0x53);
+    case "NUMPADENTER":case "KPENTER":case "KEYPADENTER":return new HotkeyKey(0x0D,0x1C,true);
+    case "NUMLOCK":return new HotkeyKey(0x90,0x45,true);
+    case "CTRL":case "CONTROL":return new HotkeyKey(0x11);
+    case "ALT":return new HotkeyKey(0x12);
+    case "SHIFT":return new HotkeyKey(0x10);
+    case "WIN":return new HotkeyKey(0x5B,0x5B,true);
+    case "SPACE":return new HotkeyKey(0x20);
+    case "ENTER":return new HotkeyKey(0x0D,0x1C);
+    case "ESC":case "ESCAPE":return new HotkeyKey(0x1B);
+    case "TAB":return new HotkeyKey(0x09);
+    case "UP":return new HotkeyKey(0x26,0x48,true);
+    case "DOWN":return new HotkeyKey(0x28,0x50,true);
+    case "LEFT":return new HotkeyKey(0x25,0x4B,true);
+    case "RIGHT":return new HotkeyKey(0x27,0x4D,true);
+    case "DELETE":return new HotkeyKey(0x2E,0x53,true);
+    case "BACKSPACE":return new HotkeyKey(0x08);
+   }
+   int n;
+   if(k.Length==1&&((k[0]>='A'&&k[0]<='Z')||(k[0]>='0'&&k[0]<='9')))return new HotkeyKey((byte)k[0]);
+   if(k.StartsWith("F")&&Int32.TryParse(k.Substring(1),out n)&&n>=1&&n<=24)return new HotkeyKey((byte)(0x6F+n));
+   throw new Exception("Tecla no admitida: "+raw.Trim()+". Para el teclado numérico usa Numpad0–Numpad9 o NumpadAdd, NumpadSubtract, NumpadMultiply, NumpadDivide, NumpadDecimal, NumpadEnter.");
+  }
+  internal static List<HotkeyKey> ParseKeys(string target){
+   var keys=new List<HotkeyKey>();
+   foreach(string raw in (target??"").Split('+')){
+    var key=ParseKey(raw);
+    if(keys.Any(k=>k.Identity==key.Identity))throw new Exception("Tecla repetida.");
+    keys.Add(key);
+   }
+   if(keys.Count>5||keys.Count==0)throw new Exception("Usa de 1 a 5 teclas.");
+   return keys;
+  }
+  internal static int NativeInputSize(){return Marshal.SizeOf(typeof(NativeInput));}
+  static NativeInput KeyboardEvent(HotkeyKey k,bool release){
+   uint scan=k.ScanCode==0?MapVirtualKey(k.VirtualKey,0):k.ScanCode;
+   return new NativeInput{type=1,input=new InputUnion{keyboard=new KeyboardInput{
+    vk=k.VirtualKey,scan=(ushort)scan,flags=(k.Extended?1u:0u)|(release?2u:0u),extra=UIntPtr.Zero}}};
+  }
+  static void Hotkey(string target){
+   var keys=ParseKeys(target);
+   var down=keys.Select(k=>KeyboardEvent(k,false)).ToArray();
+   int size=NativeInputSize();
+   uint pressed=SendInput((uint)down.Length,down,size);
+   uint released=0;
+   try {if(pressed==(uint)down.Length)Thread.Sleep(70);}
+   finally {
+    if(pressed>0){
+     var up=keys.Take((int)pressed).Reverse().Select(k=>KeyboardEvent(k,true)).ToArray();
+     released=SendInput((uint)up.Length,up,size);
+     // Retry only key-up events, never the original key-down combination.
+     if(released<(uint)up.Length){
+      var remaining=up.Skip((int)released).ToArray();
+      released+=SendInput((uint)remaining.Length,remaining,size);
+     }
+    }
+   }
+   if(pressed!=(uint)down.Length||released!=pressed)throw new InvalidOperationException("Windows no pudo enviar el atajo completo. Comprueba que EchoDesk y la aplicación estén abiertos en la misma sesión y con permisos equivalentes.");
+  }
+  internal static bool IsLauncher(string action){return new[]{"spotify","discord","steam","fortnite","obs","launch","appfolder","command","url","explorer","taskmgr"}.Contains(action);}
+  public static void Run(ButtonDef b){if(!String.IsNullOrEmpty(b.menu))return;switch(b.action){
+   case "volup":Key(0xAF);break;case "voldown":Key(0xAE);break;case "mute":Key(0xAD);break;case "play":Key(0xB3);break;case "next":Key(0xB0);break;case "prev":Key(0xB1);break;case "mic":Audio.Toggle();break;
+   case "menu":break;
+   case "appfolder":if(!AppIcons.ValidAppId(b.target))throw new Exception("Aplicación inválida.");Open("explorer.exe",b.target);break;
+   case "spotify_play":case "spotify_next":case "spotify_prev":case "spotify_shuffle":case "spotify_repeat":SpotifyMedia.Run(b.action);break;
+   case "discord_mute":if(!DiscordRunning())throw new Exception("Abre la aplicación Discord de escritorio.");Hotkey("Ctrl+Shift+M");break;
+   case "discord_deafen":if(!DiscordRunning())throw new Exception("Abre la aplicación Discord de escritorio.");Hotkey("Ctrl+Shift+D");break;
+   case "spotify":UriOrWeb("spotify:","https://open.spotify.com/");break;
+   case "discord":string d=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Discord","Update.exe");if(File.Exists(d))Open(d,"--processStart Discord.exe");else UriOrWeb("discord:","https://discord.com/app");break;
+   case "steam":UriOrWeb("steam://open/main","https://store.steampowered.com/");break;
+   case "fortnite":try{Open("com.epicgames.launcher://apps/Fortnite?action=launch&silent=true");}catch{throw new Exception("Instala Epic Games Launcher o edita este botón con el acceso directo de Fortnite.");}break;
+   case "obs":string o=PF(@"obs-studio\bin\64bit\obs64.exe");if(!File.Exists(o))throw new Exception("No encontré OBS en su ruta habitual. Edita el botón y elige la ruta de obs64.exe.");Open(o,"",Path.GetDirectoryName(o));break;
+   case "explorer":Open("explorer.exe");break;case "taskmgr":Open("taskmgr.exe");break;case "lock":if(!LockWorkStation())throw new Exception("Windows no pudo bloquear la sesión.");break;
+   case "sleep":if(!Application.SetSuspendState(PowerState.Suspend,false,false))throw new Exception("Windows no pudo suspenderse.");break;
+   case "shutdown":Open("shutdown.exe","/s /t 15 /c \"EchoDesk: apagado solicitado\"");break;case "restart":Open("shutdown.exe","/r /t 15 /c \"EchoDesk: reinicio solicitado\"");break;case "cancelshutdown":Open("shutdown.exe","/a");break;
+   case "hotkey":Hotkey(b.target);break;case "url":Open(b.target);break;
+   case "launch":case "command":string t=Environment.ExpandEnvironmentVariables(b.target);string cwd=File.Exists(t)?Path.GetDirectoryName(t):null;Open(t,b.args,cwd);break;default:throw new Exception("Acción no compatible.");}}
+ }
+ sealed class SpotifySessionMissingException : InvalidOperationException {
+  internal SpotifySessionMissingException(string message) : base(message) {}
+ }
+ sealed class SpotifyControlUnavailableException : InvalidOperationException {
+  internal SpotifyControlUnavailableException(string message) : base(message) {}
+ }
+ static class SpotifyMedia {
+  internal static bool IsSpotifyId(string appId) {
+   if (String.IsNullOrWhiteSpace(appId)) return false;
+   appId = appId.Trim();
+   if (String.Equals(appId, "Spotify", StringComparison.OrdinalIgnoreCase) ||
+       String.Equals(appId, "Spotify.exe", StringComparison.OrdinalIgnoreCase)) return true;
+   // Desktop installations can publish an executable path instead of a short AUMID.
+   int separator = Math.Max(appId.LastIndexOf('\\'), appId.LastIndexOf('/'));
+   if (separator >= 0 && String.Equals(appId.Substring(separator + 1), "Spotify.exe", StringComparison.OrdinalIgnoreCase)) return true;
+   const string storeId = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0";
+   return String.Equals(appId, storeId, StringComparison.OrdinalIgnoreCase) ||
+    appId.StartsWith(storeId + "!", StringComparison.OrdinalIgnoreCase);
+  }
+  internal static T SelectSession<T>(IEnumerable<T> all, Func<T,string> sourceId) where T : class {
+   var sessions = all.Where(candidate => candidate != null).ToList();
+   var matches = sessions.Where(candidate => IsSpotifyId(sourceId(candidate))).Take(2).ToList();
+   if (matches.Count == 0) {
+    if (sessions.Count == 0) throw new SpotifySessionMissingException("Windows no detecta ninguna sesión multimedia. Reproduce Spotify en esta PC (no en otro dispositivo mediante Spotify Connect) y prueba de nuevo.");
+    // Report the identifiers, not the track title, so an unfamiliar desktop ID can be diagnosed.
+    var ids = sessions.Select(candidate => sourceId(candidate) ?? "(sin identificador)")
+      .Select(value => value.Replace('\r', ' ').Replace('\n', ' '))
+      .Select(value => value.Length > 110 ? value.Substring(0, 110) + "…" : value)
+      .Distinct(StringComparer.OrdinalIgnoreCase).Take(5);
+    throw new SpotifySessionMissingException("Windows detecta sesiones, pero ninguna se reconoce como Spotify de escritorio. Identificadores: " + String.Join(" | ", ids) + ". Envía una captura de este mensaje para diagnosticarlo.");
+   }
+   // Refuse ambiguity rather than target an unrelated player.
+   if (matches.Count > 1) throw new InvalidOperationException("Hay más de una sesión de Spotify. Cierra la sesión duplicada.");
+   return matches[0];
+  }
+  internal static T Wait<T>(IAsyncOperation<T> operation) {
+   // This code executes on a server worker, never the UI thread. Poll the
+   // native WinRT operation directly so no Windows SDK is needed.
+   var timer = Stopwatch.StartNew();
+   while (operation.Status == AsyncStatus.Started && timer.ElapsedMilliseconds < 2500) Thread.Sleep(20);
+   if (operation.Status == AsyncStatus.Started) {
+    try { operation.Cancel(); } catch {}
+    throw new TimeoutException("Spotify no respondió a tiempo. Comprueba su estado antes de repetir.");
+   }
+   if (operation.Status == AsyncStatus.Completed) return operation.GetResults();
+   if (operation.Status == AsyncStatus.Error) throw new InvalidOperationException("Error de sesión multimedia.", operation.ErrorCode);
+   throw new InvalidOperationException("Windows canceló la acción de Spotify.");
+  }
+  internal static void Run(string action) {
+   // Fallback only BEFORE an action is dispatched. Never replay a request
+   // that may already have reached Spotify, and never target a browser.
+   try { RunSession(action); }
+   catch (SpotifySessionMissingException missing) { SpotifyWindow.Run(action, missing.Message); }
+   catch (SpotifyControlUnavailableException unavailable) { SpotifyWindow.Run(action, unavailable.Message); }
+  }
+  static void RunSession(string action) {
+   try {
+    var manager = Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+    var media = SelectSession(manager.GetSessions(), candidate => candidate.SourceAppUserModelId);
+    var info = media.GetPlaybackInfo();
+    var controls = info.Controls;
+    bool accepted;
+    switch (action) {
+     case "spotify_play":
+      if (controls.IsPlayPauseToggleEnabled) accepted = Wait(media.TryTogglePlayPauseAsync());
+      else if (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing && controls.IsPauseEnabled) accepted = Wait(media.TryPauseAsync());
+      else if (info.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing && controls.IsPlayEnabled) accepted = Wait(media.TryPlayAsync());
+      else throw new SpotifyControlUnavailableException("Spotify no admite play/pausa en esta sesión.");
+      break;
+     case "spotify_next":
+      if (!controls.IsNextEnabled) throw new SpotifyControlUnavailableException("Spotify no permite pasar a la siguiente pista.");
+      accepted = Wait(media.TrySkipNextAsync()); break;
+     case "spotify_prev":
+      if (!controls.IsPreviousEnabled) throw new SpotifyControlUnavailableException("Spotify no permite pasar a la pista anterior.");
+      accepted = Wait(media.TrySkipPreviousAsync()); break;
+     case "spotify_shuffle":
+      if (!controls.IsShuffleEnabled || !info.IsShuffleActive.HasValue) throw new SpotifyControlUnavailableException("Esta sesión de Spotify no permite controlar aleatorio sin enfocar su ventana.");
+      accepted = Wait(media.TryChangeShuffleActiveAsync(!info.IsShuffleActive.Value)); break;
+     case "spotify_repeat":
+      if (!controls.IsRepeatEnabled || !info.AutoRepeatMode.HasValue) throw new SpotifyControlUnavailableException("Esta sesión de Spotify no permite controlar repetir sin enfocar su ventana.");
+      var mode = info.AutoRepeatMode.Value;
+      var nextMode = mode == MediaPlaybackAutoRepeatMode.None ? MediaPlaybackAutoRepeatMode.List :
+         (mode == MediaPlaybackAutoRepeatMode.List ? MediaPlaybackAutoRepeatMode.Track : MediaPlaybackAutoRepeatMode.None);
+      accepted = Wait(media.TryChangeAutoRepeatModeAsync(nextMode)); break;
+     default: throw new InvalidOperationException("Control de Spotify no admitido.");
+    }
+    if (!accepted) throw new InvalidOperationException("Spotify rechazó esta acción. No se enviaron teclas multimedia globales.");
+   } catch (AggregateException failure) {
+    throw new InvalidOperationException("No se pudo controlar la sesión de Spotify: " + failure.GetBaseException().Message);
+   }
+  }
+ }
+ public sealed class SpotifyTrack {
+  public string title {get;set;}
+  public string artist {get;set;}
+  public string artwork {get;set;}
+  public string album {get;set;}
+  public string status {get;set;}
+  public string source {get;set;}
+ }
+ static class SpotifyNowPlaying {
+  static readonly object cacheLock=new object();
+  static SpotifyTrack latest=Unavailable("Esperando a Spotify");
+  static bool reading;
+  static DateTime checkedAt=DateTime.MinValue;
+  static DateTime artworkAt=DateTime.MinValue;
+  static string artworkKey="",cachedArtwork=null;
+  static SpotifyTrack Unavailable(string message){
+   return new SpotifyTrack{title="",artist="",artwork=null,status=message,source="none"};
+  }
+  internal static string Clean(string value,int max){
+   if(String.IsNullOrWhiteSpace(value))return "";
+   string clean=value.Replace('\r',' ').Replace('\n',' ').Trim();
+   return clean.Length>max?clean.Substring(0,max):clean;
+  }
+  // Spotify often exposes "artist - track" as its own window title, but
+  // not always; never use a Chrome title or guess an ambiguous split.
+  internal static SpotifyTrack ParseWindowTitle(string caption){
+   string[] parts=(caption??"").Split(new[]{" - "},StringSplitOptions.None);
+   if(parts.Length!=2)return null;
+   string artist=Clean(parts[0],180),title=Clean(parts[1],240);
+   if(artist==""||title==""||String.Equals(artist,"Spotify",StringComparison.OrdinalIgnoreCase)||
+      String.Equals(title,"Spotify",StringComparison.OrdinalIgnoreCase)||
+      String.Equals(artist,"Spotify Premium",StringComparison.OrdinalIgnoreCase)||
+      String.Equals(title,"Spotify Premium",StringComparison.OrdinalIgnoreCase))return null;
+   return new SpotifyTrack{artist=artist,title=title,artwork=null,status="Spotify",source="window"};
+  }
+  static SpotifyTrack FromWindow(){
+   var candidates=new List<SpotifyTrack>();
+   int session;using(var p=Process.GetCurrentProcess())session=p.SessionId;
+   foreach(var process in Process.GetProcessesByName("Spotify")){
+    using(process){try{
+     if(process.HasExited||process.SessionId!=session||process.MainWindowHandle==IntPtr.Zero)continue;
+     var item=ParseWindowTitle(process.MainWindowTitle);
+     if(item!=null&&!candidates.Any(x=>x.title==item.title&&x.artist==item.artist))candidates.Add(item);
+    }catch(InvalidOperationException){}}
+   }
+   return candidates.Count==1?candidates[0]:Unavailable("Abre Spotify y reproduce una canción en esta PC");
+  }
+  internal static bool SameTrack(string oldKey,string newKey){return !String.IsNullOrEmpty(newKey)&&String.Equals(oldKey,newKey,StringComparison.Ordinal);}
+  static string ReadArtwork(IRandomAccessStreamReference thumbnail){
+   if(thumbnail==null)return null;
+   // Limit incoming bytes and image dimensions; re-encode a small local
+   // thumbnail rather than returning untrusted media or an external URL.
+   using(var stream=SpotifyMedia.Wait(thumbnail.OpenReadAsync())){
+    if(stream==null||stream.Size==0||stream.Size>2097152)return null;
+    uint size=(uint)stream.Size;
+    using(var reader=new DataReader(stream.GetInputStreamAt(0))){
+     if(SpotifyMedia.Wait<uint>(reader.LoadAsync(size))!=size)return null;
+     var bytes=new byte[size];reader.ReadBytes(bytes);
+     return EncodeArtwork(bytes);
+    }
+   }
+  }
+  internal static string EncodeArtwork(byte[] bytes){
+   if(bytes==null||bytes.Length==0||bytes.Length>2097152)return null;
+   using(var input=new MemoryStream(bytes))
+   using(var original=Image.FromStream(input,false,true)){
+    if(original.Width<=0||original.Height<=0||original.Width>4096||original.Height>4096)return null;
+    float ratio=Math.Min(1f,256f/Math.Max(original.Width,original.Height));
+    int width=Math.Max(1,(int)(original.Width*ratio)),height=Math.Max(1,(int)(original.Height*ratio));
+    using(var bitmap=new Bitmap(width,height))
+    using(var graphics=Graphics.FromImage(bitmap))
+    using(var output=new MemoryStream()){
+     graphics.Clear(Color.FromArgb(18,22,27));graphics.DrawImage(original,0,0,width,height);
+     bitmap.Save(output,System.Drawing.Imaging.ImageFormat.Png);
+     if(output.Length>524288)return null;
+     return "data:image/png;base64,"+Convert.ToBase64String(output.ToArray());
+    }
+   }
+  }
+  static SpotifyTrack Read(){
+   try{
+    var manager=SpotifyMedia.Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+    var media=SpotifyMedia.SelectSession(manager.GetSessions(),candidate=>candidate.SourceAppUserModelId);
+    var playback=media.GetPlaybackInfo();
+    var state=playback.PlaybackStatus;
+    if(state==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed||
+       state==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Stopped)return Unavailable("Spotify sin reproducción");
+    var properties=SpotifyMedia.Wait(media.TryGetMediaPropertiesAsync());
+    if(properties==null||String.IsNullOrWhiteSpace(properties.Title))return FromWindow();
+    string key=(properties.Title??"")+"\0"+(properties.Artist??"")+"\0"+(properties.AlbumTitle??"");
+    // The old picture is invalidated immediately on track changes. For a
+    // missing image, retry periodically; metadata still works without it.
+    if(!SameTrack(artworkKey,key)){artworkKey=key;cachedArtwork=null;artworkAt=DateTime.MinValue;}
+    if(cachedArtwork==null&&(DateTime.UtcNow-artworkAt).TotalSeconds>=10){
+     artworkAt=DateTime.UtcNow;
+     try{cachedArtwork=ReadArtwork(properties.Thumbnail);}catch{cachedArtwork=null;}
+    }
+    // Reading a thumbnail can overlap a skip. Check the current item's
+    // identity again before exposing a possibly stale cover.
+    var confirmed=SpotifyMedia.Wait(media.TryGetMediaPropertiesAsync());
+    if(confirmed==null||key!=(confirmed.Title??"")+"\0"+(confirmed.Artist??"")+"\0"+(confirmed.AlbumTitle??"")){
+     artworkKey="";cachedArtwork=null;return Unavailable("Actualizando canción…");
+    }
+    string status=state==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing?"Reproduciendo":state==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused?"En pausa":"Spotify";
+    return new SpotifyTrack{title=Clean(properties.Title,240),artist=Clean(properties.Artist,180),album=Clean(properties.AlbumTitle,180),artwork=cachedArtwork,status=status,source="session"};
+   }catch(SpotifySessionMissingException){artworkKey="";cachedArtwork=null;return FromWindow();}
+   catch(InvalidOperationException){artworkKey="";cachedArtwork=null;return FromWindow();}
+   catch(Exception){artworkKey="";cachedArtwork=null;return FromWindow();}
+  }
+  internal static SpotifyTrack Get(){
+   // A single background reader for all clients; a slow Windows thumbnail
+   // must not lock the TCP server or delay playback buttons.
+   lock(cacheLock){
+    if(!reading&&(DateTime.UtcNow-checkedAt).TotalSeconds>=2){
+     reading=true;
+     ThreadPool.QueueUserWorkItem(_=>{
+      SpotifyTrack result;
+      try{result=Read();}catch{result=Unavailable("No se pudo leer la reproducción de Spotify");}
+      lock(cacheLock){latest=result;checkedAt=DateTime.UtcNow;reading=false;}
+     });
+    }
+    return (DateTime.UtcNow-checkedAt).TotalSeconds>10?Unavailable("Actualizando canción…"):SpotifyArtwork.WithFallback(latest);
+   }
+  }
+ }
+ // Public catalogue fallback. No credentials, tokens or playback history
+ // are transmitted. Only the current track/artist are queried when needed.
+ static class SpotifyArtwork {
+  sealed class Entry {public string Art,Status;public DateTime Expires;}
+  sealed class Candidate {public string Group,Release,Date;public int Rank;}
+  internal sealed class Lookup {public string Art,Status;}
+  static readonly object gate=new object();
+  static readonly Dictionary<string,Entry> entries=new Dictionary<string,Entry>();
+  static bool working;
+  static DateTime nextRequest=DateTime.MinValue;
+  internal static string Key(SpotifyTrack t){return (t.title??"")+"\0"+(t.artist??"")+"\0"+(t.album??"");}
+  internal static SpotifyTrack WithFallback(SpotifyTrack track){
+   if(track==null||!String.IsNullOrEmpty(track.artwork)||String.IsNullOrWhiteSpace(track.title)||String.IsNullOrWhiteSpace(track.artist))return track;
+   string key=Key(track),art=null,status="Buscando portada…";
+   lock(gate){
+    Entry entry;var now=DateTime.UtcNow;
+    if(entries.TryGetValue(key,out entry)&&entry.Expires>now){
+     art=entry.Art;status=entry.Status;
+    }else if(!working&&now>=nextRequest){
+     working=true;nextRequest=now.AddSeconds(3);
+     string title=track.title,artist=track.artist,album=track.album;
+     ThreadPool.QueueUserWorkItem(_=>{
+      Lookup result=new Lookup{Status="Portada: error inesperado"};
+      try{result=Find(title,artist,album);}catch{}
+      finally{
+       lock(gate){
+        if(entries.Count>=48&&!entries.ContainsKey(key))entries.Remove(entries.OrderBy(x=>x.Value.Expires).First().Key);
+        entries[key]=new Entry{Art=result.Art,Status=result.Status,Expires=DateTime.UtcNow.AddMinutes(result.Art==null?2:60)};
+        working=false;nextRequest=DateTime.UtcNow.AddSeconds(2);
+       }
+      }
+     });
+    }
+   }
+   // Never mutate the shared media snapshot; a previous lookup can only
+   // populate its own key, never the artwork for a different song.
+   return new SpotifyTrack{title=track.title,artist=track.artist,album=track.album,artwork=art,source=track.source,status=art==null?status:track.status+" · "+status};
+  }
+  static string Value(Dictionary<string,object> d,string field){
+   object v;return d!=null&&d.TryGetValue(field,out v)&&v!=null?Convert.ToString(v,CultureInfo.InvariantCulture):"";
+  }
+  static Dictionary<string,object> Object(Dictionary<string,object> d,string field){
+   object v;return d!=null&&d.TryGetValue(field,out v)?v as Dictionary<string,object>:null;
+  }
+  static IEnumerable<Dictionary<string,object>> Items(Dictionary<string,object> d,string field){
+   object v;if(d==null||!d.TryGetValue(field,out v))yield break;
+   var items=v as System.Collections.IEnumerable;if(items==null||v is string||v is Dictionary<string,object>)yield break;
+   foreach(var o in items){var item=o as Dictionary<string,object>;if(item!=null)yield return item;}
+  }
+  static string Normal(string s){
+   return String.Join(" ",SpotifyWindow.Normalize(s).Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
+  }
+  static bool Equal(string a,string b){return !String.IsNullOrWhiteSpace(a)&&Normal(a)==Normal(b);}
+  // MusicBrainz omits the credited-name field when the canonical name is
+  // adequate. Read artist.name as well, not merely the optional top-level name.
+  static string ArtistName(Dictionary<string,object> credit,bool canonical){
+   string name=Value(credit,"name"),standard=Value(Object(credit,"artist"),"name");
+   return canonical?(standard!=""?standard:name):(name!=""?name:standard);
+  }
+  static bool MatchesCredit(Dictionary<string,object> rec,string artist){
+   var credits=Items(rec,"artist-credit").ToArray();
+   if(credits.Length==0)return false;
+   foreach(bool canonical in new[]{false,true}){
+    var names=credits.Select(c=>ArtistName(c,canonical)).ToArray();
+    if(names.Any(n=>n==""))continue;
+    string joined=String.Concat(credits.Select((c,i)=>names[i]+(i<credits.Length-1?Value(c,"joinphrase"):"")));
+    if(Equal(joined,artist)||Equal(String.Join(", ",names),artist)||Equal(String.Join(" & ",names),artist)||Equal(String.Join(" feat. ",names),artist))return true;
+   }
+   return false;
+  }
+  static List<Candidate> MatchCandidates(string json,string title,string artist,string album){
+   var root=new JavaScriptSerializer{MaxJsonLength=4194304,RecursionLimit=40}.Deserialize<Dictionary<string,object>>(json);
+   var results=new List<Candidate>();
+   foreach(var rec in Items(root,"recordings")){
+    if(!Equal(Value(rec,"title"),title)||!MatchesCredit(rec,artist))continue;
+    foreach(var release in Items(rec,"releases")){
+     string status=Value(release,"status");
+     if(status!=""&&!String.Equals(status,"Official",StringComparison.OrdinalIgnoreCase))continue;
+     var group=Object(release,"release-group");
+     string gid=Value(group,"id"),rid=Value(release,"id"),type=Value(group,"primary-type");
+     Guid parsed;gid=Guid.TryParse(gid,out parsed)?parsed.ToString("D"):null;
+     rid=Guid.TryParse(rid,out parsed)?parsed.ToString("D"):null;
+     if(gid==null&&rid==null)continue;
+     if(type!=""&&type!="Album"&&type!="Single"&&type!="EP")continue;
+     object raw;
+     bool secondary=group!=null&&group.TryGetValue("secondary-types",out raw)&&raw is System.Collections.IEnumerable&&((System.Collections.IEnumerable)raw).Cast<object>().Any(x=>!String.IsNullOrWhiteSpace(Convert.ToString(x)));
+     bool albumKnown=!String.IsNullOrWhiteSpace(album);
+     bool albumMatches=Equal(Value(release,"title"),album)||Equal(Value(group,"title"),album);
+     if(albumKnown&&!albumMatches)continue;
+     if(secondary&&!albumMatches)continue;
+     string date=Value(release,"date");if(date.Length<4)date=Value(rec,"first-release-date");if(date.Length<4)date="9999";
+     int rank=Equal(Value(group,"title"),title)||Equal(Value(release,"title"),title)?0:1;
+     results.Add(new Candidate{Group=gid,Release=rid,Date=date,Rank=rank});
+    }
+   }
+   return results.OrderBy(c=>c.Rank).ThenBy(c=>c.Date,StringComparer.Ordinal).ToList();
+  }
+  internal static string[] Candidates(string json,string title,string artist,string album){
+   return MatchCandidates(json,title,artist,album).Select(c=>c.Group).Where(x=>x!=null).Distinct().Take(3).ToArray();
+  }
+  // Try a group's representative cover and the specific matching release.
+  // Some groups have no chosen cover even when the edition has a front image.
+  internal static string[] CoverPaths(string json,string title,string artist,string album){
+   var paths=new List<string>();
+   foreach(var candidate in MatchCandidates(json,title,artist,album)){
+    if(candidate.Group!=null)paths.Add("release-group/"+candidate.Group);
+    if(candidate.Release!=null)paths.Add("release/"+candidate.Release);
+   }
+   return paths.Distinct().Take(8).ToArray();
+  }
+  static string Quote(string s){return "\""+(s??"").Replace("\\","\\\\").Replace("\"","\\\"")+"\"";}
+  internal static bool Allowed(Uri uri,bool cover){
+   if(uri==null||uri.Scheme!="https"||!uri.IsDefaultPort||!String.IsNullOrEmpty(uri.UserInfo))return false;
+   string host=uri.Host.ToLowerInvariant();
+   return cover?(host=="coverartarchive.org"||host=="archive.org"||host.EndsWith(".archive.org",StringComparison.Ordinal)):host=="musicbrainz.org";
+  }
+  static byte[] Fetch(Uri uri,bool cover,int limit){
+   for(int redirect=0;redirect<5;redirect++){
+    if(!Allowed(uri,cover))throw new InvalidDataException("Destino de imagen no permitido");
+    var request=(HttpWebRequest)WebRequest.Create(uri);
+    request.AllowAutoRedirect=false;request.Timeout=5500;request.ReadWriteTimeout=5500;
+    request.UserAgent="EchoDesk/1.1.9 (https://github.com/Miguel0708/EchoDesk)";
+    request.Accept=cover?"image/*":"application/json";
+    using(var response=(HttpWebResponse)request.GetResponse()){
+     int status=(int)response.StatusCode;
+     if(status>=300&&status<400){
+      string location=response.Headers["Location"];Uri next;
+      if(String.IsNullOrEmpty(location)||!Uri.TryCreate(uri,location,out next))throw new InvalidDataException("Redirección inválida");
+      if(next.Scheme=="http")next=new UriBuilder(next){Scheme="https",Port=-1}.Uri;
+      uri=next;continue;
+     }
+     if(status!=200||response.ContentLength>limit)throw new InvalidDataException("Respuesta de tamaño o estado inválido");
+     using(var stream=response.GetResponseStream())using(var output=new MemoryStream()){
+      var buffer=new byte[8192];int n;var timer=Stopwatch.StartNew();
+      while((n=stream.Read(buffer,0,buffer.Length))>0){
+       if(output.Length+n>limit||timer.Elapsed.TotalSeconds>10)throw new InvalidDataException("Respuesta demasiado grande o lenta");output.Write(buffer,0,n);
+      }
+      return output.ToArray();
+     }
+    }
+   }
+   throw new InvalidDataException("Demasiadas redirecciones");
+  }
+  internal static string NetworkMessage(WebException e,string service){
+   using(var response=e.Response as HttpWebResponse){
+    if(response!=null)return service+": HTTP "+(int)response.StatusCode;
+   }
+   switch(e.Status){
+    case WebExceptionStatus.NameResolutionFailure:
+    case WebExceptionStatus.ProxyNameResolutionFailure:return service+": error DNS";
+    case WebExceptionStatus.Timeout:return service+": tiempo agotado";
+    case WebExceptionStatus.TrustFailure:
+    case WebExceptionStatus.SecureChannelFailure:return service+": error HTTPS";
+    default:return service+": sin conexión";
+   }
+  }
+  internal static bool IsCoverImage(byte[] data){
+   if(data==null||data.Length<8)return false;
+   return (data[0]==0xff&&data[1]==0xd8&&data[2]==0xff)||(data[0]==137&&data[1]==80&&data[2]==78&&data[3]==71&&data[4]==13&&data[5]==10&&data[6]==26&&data[7]==10);
+  }
+  static byte[] Search(string query){
+   return Fetch(new Uri("https://musicbrainz.org/ws/2/recording/?fmt=json&limit=25&query="+Uri.EscapeDataString(query)),false,4194304);
+  }
+  internal static Lookup Find(string title,string artist,string album){
+   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+   string query="recording:"+Quote(title)+" AND artist:"+Quote(artist)+" AND status:official";
+   if(!String.IsNullOrWhiteSpace(album))query+=" AND release:"+Quote(album);
+   string[] paths;
+   try{
+    var payload=Search(query);
+    paths=CoverPaths(Encoding.UTF8.GetString(payload),title,artist,album);
+    // Different catalogues format joint credits differently. Search the first
+    // explicitly comma-separated artist if needed, but still verify all artists.
+    if(paths.Length==0){
+     string[] names=artist.Split(new[]{", "," feat. "," & "},StringSplitOptions.RemoveEmptyEntries);
+     if(names.Length>1){
+      Thread.Sleep(1100);
+      string retry="recording:"+Quote(title)+" AND artistname:"+Quote(names[0])+" AND status:official";
+      if(!String.IsNullOrWhiteSpace(album))retry+=" AND release:"+Quote(album);
+      paths=CoverPaths(Encoding.UTF8.GetString(Search(retry)),title,artist,album);
+     }
+    }
+   }catch(WebException e){return new Lookup{Status=NetworkMessage(e,"Catálogo")};}
+   catch(Exception){return new Lookup{Status="Catálogo: respuesta inválida"};}
+   if(paths.Length==0)return new Lookup{Status="Catálogo: sin coincidencia"};
+   string error="Portada: no encontrada";
+   var timer=Stopwatch.StartNew();
+   foreach(string path in paths){
+    if(timer.Elapsed.TotalSeconds>28)break;
+    try{
+     var bytes=Fetch(new Uri("https://coverartarchive.org/"+path+"/front-250"),true,2097152);
+     if(!IsCoverImage(bytes)){error="Portada: formato no válido";continue;}
+     var art=SpotifyNowPlaying.EncodeArtwork(bytes);
+     if(art!=null)return new Lookup{Art=art,Status="Portada de catálogo"};
+     error="Portada: imagen no válida";
+    }catch(WebException e){
+     // Continue on 404 only, since other errors affect the entire service.
+     var response=e.Response as HttpWebResponse;
+     if(response!=null&&response.StatusCode==HttpStatusCode.NotFound){response.Dispose();continue;}
+     return new Lookup{Status=NetworkMessage(e,"Portada")};
+    }catch(ArgumentException){error="Portada: imagen no válida";}
+    catch(InvalidDataException){error="Portada: respuesta inválida";}
+   }
+   return new Lookup{Status=error};
+  }
+ }
+ static class SpotifyWindow {
+  static readonly Dictionary<string,string[]> Ids = new Dictionary<string,string[]> {
+   {"spotify_play",new[]{"control-button-playpause","play-pause-button","playpause-button"}},
+   {"spotify_next",new[]{"control-button-skip-forward","next-track-button"}},
+   {"spotify_prev",new[]{"control-button-skip-back","previous-track-button"}},
+   {"spotify_shuffle",new[]{"control-button-shuffle","shuffle-button"}},
+   {"spotify_repeat",new[]{"control-button-repeat","repeat-button"}}
+  };
+  static readonly Dictionary<string,string[]> Names = new Dictionary<string,string[]> {
+   {"spotify_play",new[]{"play","pause","play/pause","play / pause","reproducir","pausar","pausa","reproducir/pausar","reproducir / pausar"}},
+   {"spotify_next",new[]{"next","next track","skip next","siguiente","siguiente cancion","siguiente pista"}},
+   {"spotify_prev",new[]{"previous","previous track","skip previous","anterior","cancion anterior","pista anterior"}},
+   {"spotify_shuffle",new[]{"shuffle","enable shuffle","disable shuffle","enable smart shuffle","disable smart shuffle","turn on shuffle","turn off shuffle","aleatorio","activar aleatorio","desactivar aleatorio","activar reproduccion aleatoria","desactivar reproduccion aleatoria","activar smart shuffle","desactivar smart shuffle","activar modo aleatorio","desactivar modo aleatorio","reproduccion aleatoria"}},
+   {"spotify_repeat",new[]{"repeat","enable repeat","disable repeat","enable repeat one","disable repeat one","repeat one","turn on repeat","turn off repeat","repetir","activar repetir","desactivar repetir","activar repeticion","desactivar repeticion","activar repetir una vez","repetir una vez","repetir cancion","activar repetir cancion","desactivar repetir cancion"}}
+  };
+  internal static string Normalize(string text) {
+   if (String.IsNullOrWhiteSpace(text)) return "";
+   return new string(text.Trim().Normalize(NormalizationForm.FormD).Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark).ToArray()).Normalize(NormalizationForm.FormC).ToLowerInvariant();
+  }
+  internal static bool MatchesId(string action, string id) {
+   string[] values; return Ids.TryGetValue(action,out values) && values.Contains(Normalize(id));
+  }
+  internal static bool MatchesName(string action, string name) {
+   string[] values; return Names.TryGetValue(action,out values) && values.Contains(Normalize(name));
+  }
+  internal static T Choose<T>(IEnumerable<T> candidates, string action, Func<T,string> id, Func<T,string> name) where T : class {
+   var identified=candidates.Where(b=>MatchesId(action,id(b))).Take(2).ToList();
+   if(identified.Count>0)return identified.Count==1?identified[0]:null;
+   var named=candidates.Where(b=>MatchesName(action,name(b))).Take(2).ToList();
+   return named.Count==1?named[0]:null;
+  }
+  static string WindowName(AutomationElement button) { return button.Current.Name; }
+  static string WindowId(AutomationElement button) { return button.Current.AutomationId; }
+  static bool Same(AutomationElement a,AutomationElement b) {
+   return a!=null && b!=null && a.GetRuntimeId().SequenceEqual(b.GetRuntimeId());
+  }
+  static List<AutomationElement> Parents(AutomationElement from,AutomationElement root) {
+   var list=new List<AutomationElement>();
+   var cursor=from;
+   for(int i=0;i<20 && cursor!=null && !Same(cursor,root);i++){
+    list.Add(cursor);cursor=TreeWalker.RawViewWalker.GetParent(cursor);
+   }
+   return list;
+  }
+  static List<AutomationElement> Buttons(AutomationElement scope,HashSet<int> spotifyPids) {
+   return scope.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))
+    .Cast<AutomationElement>().Where(button=>spotifyPids.Contains(button.Current.ProcessId)).ToList();
+  }
+  static AutomationElement FindPlayerButton(AutomationElement root,HashSet<int> spotifyPids,string action) {
+   var buttons=Buttons(root,spotifyPids);
+   // A stable, exact control ID is sufficient; otherwise require the
+   // shared playback control group to reject playlist/card Play buttons.
+   var exact=buttons.Where(b=>MatchesId(action,WindowId(b))).Take(2).ToList();
+   if(exact.Count>0)return exact.Count==1?exact[0]:null;
+   var prev=Choose(buttons,"spotify_prev",WindowId,WindowName);
+   var next=Choose(buttons,"spotify_next",WindowId,WindowName);
+   if(prev==null||next==null||Same(prev,next))return null;
+   var prevParents=Parents(prev,root);
+   var nextParents=Parents(next,root);
+   foreach(var group in prevParents.Where(a=>nextParents.Any(b=>Same(a,b)))){
+    var inGroup=Buttons(group,spotifyPids);
+    // Verify it is the transport bar, not an unrelated next/previous set.
+    // Broader ancestors may contain shuffle/repeat next to the central group.
+    if(Choose(inGroup,"spotify_play",WindowId,WindowName)==null)continue;
+    var selected=Choose(inGroup,action,WindowId,WindowName);
+    if(selected!=null)return selected;
+   }
+   return null;
+  }
+  static readonly object gate=new object();
+  static Thread activeWorker;
+  internal static void Run(string action,string sessionDiagnostic) {
+   if(!Ids.ContainsKey(action))throw new InvalidOperationException("Control de Spotify no admitido.");
+   Exception failure=null; bool abandoned=false;
+   Thread worker;
+   lock(gate){
+    if(activeWorker!=null&&activeWorker.IsAlive)throw new InvalidOperationException("Spotify sigue respondiendo a la acción anterior; espera antes de repetir.");
+    worker=new Thread(()=>{
+     try { Invoke(action,()=>{lock(gate)return !abandoned;}); }
+     catch(Exception e){failure=e;}
+    });
+    worker.IsBackground=true;worker.SetApartmentState(ApartmentState.MTA);
+    activeWorker=worker;worker.Start();
+   }
+   if(!worker.Join(5500)){
+    lock(gate)abandoned=true;
+    throw new TimeoutException("Spotify tardó en responder. Se canceló la búsqueda de controles; si ya recibió la orden, comprueba su estado antes de repetir.");
+   }
+   if(failure!=null)throw new InvalidOperationException(failure.Message+" No se enviaron controles a Chrome. "+sessionDiagnostic);
+  }
+  static void Invoke(string action,Func<bool> canInvoke) {
+   var spotifyPids=new HashSet<int>();
+   var windows=new HashSet<IntPtr>();
+   int session;using(var current=Process.GetCurrentProcess())session=current.SessionId;
+   foreach(var p in Process.GetProcessesByName("Spotify")){
+    using(p){try{if(p.SessionId!=session||p.HasExited)continue;spotifyPids.Add(p.Id);var hwnd=p.MainWindowHandle;if(hwnd!=IntPtr.Zero)windows.Add(hwnd);}catch(InvalidOperationException){} }
+   }
+   if(spotifyPids.Count==0)throw new InvalidOperationException("Abre la aplicación Spotify de escritorio y reproduce una canción en esta PC.");
+   if(windows.Count==0)throw new InvalidOperationException("Spotify se está ejecutando pero no tiene una ventana accesible. Abre su ventana desde la barra de tareas y déjala abierta detrás de tus otras aplicaciones.");
+   var matching=new List<AutomationElement>();
+   foreach(var hwnd in windows){
+    if(!canInvoke())return;
+    var root=AutomationElement.FromHandle(hwnd);
+    if(root==null||!spotifyPids.Contains(root.Current.ProcessId))continue;
+    var button=FindPlayerButton(root,spotifyPids,action);
+    if(button!=null&&!matching.Any(other=>Same(other,button)))matching.Add(button);
+   }
+   if(matching.Count!=1)throw new InvalidOperationException("Spotify está abierto, pero no pude identificar un único botón accesible de reproducción. Abre su ventana (no la minimices), inicia una canción y comprueba que su interfaz esté visible. Si aparece la opción Mostrar superposición de escritorio al usar teclas multimedia en Ajustes de Spotify, actívala y reinicia Spotify.");
+   var selected=matching[0];
+   if(!spotifyPids.Contains(selected.Current.ProcessId)||!selected.Current.IsEnabled)throw new InvalidOperationException("El control de Spotify no está disponible.");
+   object pattern;
+   if(selected.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){
+    if(canInvoke())((InvokePattern)pattern).Invoke();
+   }else if((action=="spotify_shuffle"||action=="spotify_repeat")&&selected.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){
+    if(canInvoke())((TogglePattern)pattern).Toggle();
+   }else throw new InvalidOperationException("Spotify no permite activar este botón mediante accesibilidad.");
+  }
+ }
+ static class Audio {
+  [ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator {}
+  [ComImport,Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IEnum {void EnumAudioEndpoints(int flow,uint state,out IntPtr devices);void GetDefaultAudioEndpoint(int flow,int role,out IDevice device);}
+  [ComImport,Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDevice {void Activate(ref Guid iid,uint clsctx,IntPtr activation,[MarshalAs(UnmanagedType.IUnknown)]out object endpoint);}
+  [ComImport,Guid("5CDF2C82-841E-4546-9722-0CF74078229A"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVolume {
+   void RegisterControlChangeNotify(IntPtr p);void UnregisterControlChangeNotify(IntPtr p);void GetChannelCount(out uint c);void SetMasterVolumeLevel(float level,ref Guid g);void SetMasterVolumeLevelScalar(float level,ref Guid g);void GetMasterVolumeLevel(out float level);void GetMasterVolumeLevelScalar(out float level);void SetChannelVolumeLevel(uint c,float level,ref Guid g);void SetChannelVolumeLevelScalar(uint c,float level,ref Guid g);void GetChannelVolumeLevel(uint c,out float level);void GetChannelVolumeLevelScalar(uint c,out float level);void SetMute([MarshalAs(UnmanagedType.Bool)]bool mute,ref Guid context);void GetMute([MarshalAs(UnmanagedType.Bool)]out bool mute);
+  }
+  public static void Toggle(){IEnum en=null;IDevice device=null;object endpoint=null;try{en=(IEnum)new Enumerator();en.GetDefaultAudioEndpoint(1,0,out device);Guid g=typeof(IVolume).GUID;device.Activate(ref g,23,IntPtr.Zero,out endpoint);var vol=(IVolume)endpoint;bool muted;vol.GetMute(out muted);Guid empty=Guid.Empty;vol.SetMute(!muted,ref empty);}catch{throw new Exception("No se pudo cambiar el micrófono predeterminado.");}finally{if(endpoint!=null)Marshal.ReleaseComObject(endpoint);if(device!=null)Marshal.ReleaseComObject(device);if(en!=null)Marshal.ReleaseComObject(en);}}
+ }
+ sealed class Metrics : IDisposable {
+  [StructLayout(LayoutKind.Sequential)] struct MemoryStatus{public uint length,load;public ulong total,available,totalPage,availablePage,totalVirtual,availableVirtual,availableExtended;}
+  [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+  [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
+  volatile bool stopped; readonly object sync=new object(); int? cpu,ram,gpu;long prevIdle,prevTotal;
+  public object Snapshot(){lock(sync)return new{cpu=cpu,ram=ram,gpu=gpu};}
+  public void Start(){new Thread(()=>{int cycle=0;while(!stopped){try{Sample(cycle++%2==0);}catch{}for(int i=0;i<30&&!stopped;i++)Thread.Sleep(100);}}){IsBackground=true}.Start();}
+  void Sample(bool checkGpu){long idle,kernel,user;int? c=null,r=null,g=null;if(GetSystemTimes(out idle,out kernel,out user)){long total=kernel+user;if(prevTotal!=0&&total>prevTotal)c=(int)Math.Max(0,Math.Min(100,100.0*(1.0-(double)(idle-prevIdle)/(total-prevTotal))));prevTotal=total;prevIdle=idle;}var ms=new MemoryStatus{length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};if(GlobalMemoryStatusEx(ref ms))r=(int)ms.load;if(checkGpu)g=Gpu();lock(sync){cpu=c;ram=r;if(checkGpu)gpu=g;}}
+  static int? Gpu(){try{string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"nvidia-smi.exe");if(!File.Exists(exe))exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"NVIDIA Corporation","NVSMI","nvidia-smi.exe");if(!File.Exists(exe))return null;using(var p=new Process()){p.StartInfo=new ProcessStartInfo(exe,"--query-gpu=temperature.gpu --format=csv,noheader,nounits"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true};p.Start();if(!p.WaitForExit(2500)){p.Kill();return null;}string line=p.StandardOutput.ReadLine();int n;if(Int32.TryParse(line,out n)&&n>=0&&n<130)return n;}}catch{}return null;}
+  public void Dispose(){stopped=true;}
+ }
+}
