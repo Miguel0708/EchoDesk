@@ -6,8 +6,8 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| 1.1.5 (en verificación) | Control alternativo de Spotify de escritorio mediante accesibilidad cuando no se publica una sesión multimedia. | [v1.1.5](versions/v1.1.5) | [ZIP para Windows](downloads/EchoDesk_1.1.5_Windows.zip) |
-| **1.1.4 (recomendada)** | Identidad visual e iconos nuevos, detección ampliada de sesiones de Spotify y diagnóstico mejorado. | [v1.1.4](versions/v1.1.4) | [ZIP para Windows](downloads/EchoDesk_1.1.4_Windows.zip) |
+| **1.1.5 (más reciente)** | Control alternativo de Spotify de escritorio mediante accesibilidad cuando no se publica una sesión multimedia. | [v1.1.5](versions/v1.1.5) | [ZIP para Windows](downloads/EchoDesk_1.1.5_Windows.zip) |
+| 1.1.4 | Identidad visual e iconos nuevos, detección ampliada de sesiones de Spotify y diagnóstico mejorado. | [v1.1.4](versions/v1.1.4) | [ZIP para Windows](downloads/EchoDesk_1.1.4_Windows.zip) |
 | 1.1.3 | Navegación sin robar foco y controles aislados de Spotify mediante sesiones de Windows. | [v1.1.3](versions/v1.1.3) | [ZIP para Windows](downloads/EchoDesk_1.1.3_Windows.zip) |
 | 1.1.2 | Correcciones de compilación CS0051 y CS0136; incluye todas las funciones de 1.1. | [v1.1.2](versions/v1.1.2) | [ZIP para Windows](downloads/EchoDesk_1.1.2_Windows.zip) |
 | 1.1.1 (histórica) | Corrección de compilación CS0051; incluye todas las funciones de 1.1. | [v1.1.1](versions/v1.1.1) | [ZIP para Windows](downloads/EchoDesk_1.1.1_Windows.zip) |
@@ -25,7 +25,7 @@ Descarga la versión actual desde [GitHub Releases](https://github.com/Miguel070
 3. El instalador compila `EchoDesk.exe` mediante .NET Framework incluido en Windows; no se incluye un ejecutable precompilado.
 4. Conecta el PC y Alexa a la misma red Wi-Fi privada. Abre Silk, introduce la dirección local del configurador y vincula con el PIN.
 
-Si actualizas desde 1.0, el instalador de 1.1.4 está diseñado para conservar tu configuración.
+Si actualizas desde 1.0, el instalador de 1.1.5 está diseñado para conservar tu configuración.
 
 - [Guía de la versión 1.1.5](versions/v1.1.5/LEEME.txt)
 - [Guía de la versión 1.1.4](versions/v1.1.4/LEEME.txt)
@@ -35,6 +35,6 @@ Si actualizas desde 1.0, el instalador de 1.1.4 está diseñado para conservar t
 - [Guía de la versión 1.1](versions/v1.1/LEEME.txt)
 - [Guía de la versión 1.0](versions/v1.0/LEEME.txt)
 
-**Estado:** versiones iniciales de desarrollo. La 1.1.4 pasó la compilación en Windows, las pruebas de regresión y las pruebas JavaScript mediante GitHub Actions. La versión 1.1.3 pasó compilación y pruebas de regresión en Windows mediante GitHub Actions. Se probaron casos simulados de sesiones de Spotify y navegador; todavía falta verificar el funcionamiento con Spotify y Echo Show 5 reales y la clasificación de antivirus. Usa EchoDesk solamente en una red local privada de confianza: HTTP no cifrado. No abras puertos del router ni desactives el firewall. Algunas acciones requieren atajos configurados en los programas instalados.
+**Estado:** versiones iniciales de desarrollo. La 1.1.5 pasó compilación de Windows y pruebas automatizadas de regresión, incluyendo selección de controles de Spotify. Falta validar el nuevo control por accesibilidad en una instalación real de Spotify. La 1.1.4 pasó la compilación en Windows, las pruebas de regresión y las pruebas JavaScript mediante GitHub Actions. La versión 1.1.3 pasó compilación y pruebas de regresión en Windows mediante GitHub Actions. Se probaron casos simulados de sesiones de Spotify y navegador; todavía falta verificar el funcionamiento con Spotify y Echo Show 5 reales y la clasificación de antivirus. Usa EchoDesk solamente en una red local privada de confianza: HTTP no cifrado. No abras puertos del router ni desactives el firewall. Algunas acciones requieren atajos configurados en los programas instalados.
 
 EchoDesk es un proyecto independiente, no afiliado a Amazon, Elgato ni a los demás proveedores mencionados.
