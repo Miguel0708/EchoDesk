@@ -85,12 +85,12 @@ namespace EchoDesk {
    menu.buttons.Add(new ButtonDef{action="spotify",label="Abrir Spotify"});
    menu.buttons.Add(new ButtonDef{action="launch",label="Abrir aplicación",target="Spotify.lnk"});
    var custom=new ButtonDef{action="hotkey",target="Numpad1",label="Efecto"};
-   var playlist=new ButtonDef{action="url",target="https://open.spotify.com/playlist/123",label="Mi playlist"};
-   menu.buttons.Add(custom);menu.buttons.Add(playlist);
+   var playlistButton=new ButtonDef{action="url",target="https://open.spotify.com/playlist/123",label="Mi playlist"};
+   menu.buttons.Add(custom);menu.buttons.Add(playlistButton);
    var other=new Profile{id="other",name="Otro",submenu=true,buttons=new List<ButtonDef>{new ButtonDef{action="spotify_shuffle"}}};
    profiles.Add(other);
    Server.NormalizeSpotifyMenus(profiles);
-   Check(menu.spotify&&menu.buttons.Count==5&&menu.buttons.Contains(custom)&&menu.buttons.Contains(playlist),"remove three Spotify actions, preserve custom actions and playlist");
+   Check(menu.spotify&&menu.buttons.Count==5&&menu.buttons.Contains(custom)&&menu.buttons.Contains(playlistButton),"remove three Spotify actions, preserve custom actions and playlist");
    Check(other.buttons.Count==1&&!other.spotify,"other submenu unaffected");
    Server.NormalizeSpotifyMenus(profiles);
    Check(menu.buttons.Count==5,"Spotify normalization is idempotent");
