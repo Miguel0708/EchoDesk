@@ -1,0 +1,46 @@
+name: Publicar versiones de EchoDesk
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-releases.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Publicar paquetes existentes en GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          publish() {
+            local tag="$1" target="$2" title="$3" notes="$4" kind="$5"
+            local file="downloads/EchoDesk_${tag#v}_Windows.zip"
+            test -s "$file"
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "La version $tag ya existe; no se sobrescribe."
+              return
+            fi
+            if [ "$kind" = "historical" ]; then
+              gh release create "$tag" "$file" --repo "$GITHUB_REPOSITORY" --target "$target" --title "$title" --notes "$notes" --prerelease --latest=false
+            else
+              gh release create "$tag" "$file" --repo "$GITHUB_REPOSITORY" --target "$target" --title "$title" --notes "$notes" --latest
+            fi
+          }
+          publish v1.0 68dd6b5aa1b59cd558e7e2c5fc5c8f1776f4d4ed "EchoDesk 1.0 (histórica)" "Versión original. Panel táctil, audio, acciones de sistema y perfiles. Contiene un error de compilación CS0051; se conserva únicamente como referencia histórica. Para instalar, usa v1.1.2." historical
+          publish v1.1 ee61a291f9846c365d07f004ff43ee5789258dd3 "EchoDesk 1.1 (histórica)" "Detección de aplicaciones, iconos y submenús de Spotify, Discord y OBS. Contiene errores de compilación; utiliza v1.1.2." historical
+          publish v1.1.1 a238cc1ccda566a6651817b6b928352c598f5b51 "EchoDesk 1.1.1 (histórica)" "Corrige CS0051, pero conserva el error CS0136. No recomendada para instalar; utiliza v1.1.2." historical
+          publish v1.1.2 fa32d0c9b69debf2d2f22efd9437f41ad258893e "EchoDesk 1.1.2" "Versión recomendada. Corrige CS0051 y CS0136. La compilación del ZIP fue verificada en Windows con GitHub Actions; la ejecución real en un PC y Echo Show 5 está pendiente de validación. Descarga el ZIP, extrae todos los archivos y ejecuta Instalar.cmd. Conserva los iconos automáticos, menús de aplicaciones y configuración." current
