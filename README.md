@@ -6,6 +6,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
+| 1.2.2 (en verificación) | Búsqueda alternativa Deezer, coincidencias de títulos y créditos mejoradas, pausas independientes. | [v1.2.2](versions/v1.2.2) | Pendiente de pruebas Windows. |
 | 1.2.1 (actual) | Paquete de usuario separado de las pruebas de desarrollo. | [v1.2.1](versions/v1.2.1) | [Release 1.2.1](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.1) |
 | 1.2.0 (alerta de Defender, pendiente de revisión) | Biblioteca local de portadas, enlaces Spotify y pausa ante HTTP 503. | [v1.2.0](versions/v1.2.0) | Conservado como histórico; no instalar si Defender lo bloquea. |
 | 1.1.9 | Corrección de identificación del artista, búsqueda por edición y diagnóstico de portadas. | [v1.1.9](versions/v1.1.9) | [ZIP para Windows](downloads/EchoDesk_1.1.9_Windows.zip) |

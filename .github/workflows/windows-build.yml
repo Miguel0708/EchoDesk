@@ -72,9 +72,19 @@ jobs:
         shell: powershell
         run: |
           $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
-          if ($archive.BaseName -in @('EchoDesk_1.2.0_Windows','EchoDesk_1.2.1_Windows')) {
+          if ($archive.BaseName -in @('EchoDesk_1.2.0_Windows','EchoDesk_1.2.1_Windows','EchoDesk_1.2.2_Windows')) {
             & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --spotify-smoke
             if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
+          }
+
+      - name: Consulta real del proveedor independiente Deezer (1.2.2)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ($archive.BaseName -eq 'EchoDesk_1.2.2_Windows') {
+            & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --deezer-smoke
+            if ($LASTEXITCODE -ne 0) { throw 'Deezer no disponible; revisar diagnostico.' }
           }
 
       - name: Analisis de seguridad del paquete y ejecutable con Microsoft Defender
