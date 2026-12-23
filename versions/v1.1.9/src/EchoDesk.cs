@@ -666,7 +666,7 @@ namespace EchoDesk {
    for(int redirect=0;redirect<5;redirect++){
     if(!Allowed(uri,cover))throw new InvalidDataException("Destino de imagen no permitido");
     var request=(HttpWebRequest)WebRequest.Create(uri);
-    request.AllowAutoRedirect=false;request.Timeout=5500;request.ReadWriteTimeout=5500;
+    request.AllowAutoRedirect=false;request.Timeout=cover?12000:8000;request.ReadWriteTimeout=cover?12000:8000;
     request.UserAgent="EchoDesk/1.1.9 (https://github.com/Miguel0708/EchoDesk)";
     request.Accept=cover?"image/*":"application/json";
     using(var response=(HttpWebResponse)request.GetResponse()){
@@ -734,7 +734,7 @@ namespace EchoDesk {
    string error="Portada: no encontrada";
    var timer=Stopwatch.StartNew();
    foreach(string path in paths){
-    if(timer.Elapsed.TotalSeconds>28)break;
+    if(timer.Elapsed.TotalSeconds>48)break;
     try{
      var bytes=Fetch(new Uri("https://coverartarchive.org/"+path+"/front-250"),true,2097152);
      if(!IsCoverImage(bytes)){error="Portada: formato no válido";continue;}
@@ -742,10 +742,14 @@ namespace EchoDesk {
      if(art!=null)return new Lookup{Art=art,Status="Portada de catálogo"};
      error="Portada: imagen no válida";
     }catch(WebException e){
-     // Continue on 404 only, since other errors affect the entire service.
+     // A group image may be on a slow or unavailable archive node. Continue
+     // to the next edition on a timeout, 404 or transient server error.
      var response=e.Response as HttpWebResponse;
-     if(response!=null&&response.StatusCode==HttpStatusCode.NotFound){response.Dispose();continue;}
-     return new Lookup{Status=NetworkMessage(e,"Portada")};
+     int code=response==null?0:(int)response.StatusCode;
+     if(code==404){response.Dispose();continue;}
+     error=NetworkMessage(e,"Portada");
+     if(e.Status==WebExceptionStatus.Timeout||code>=500)continue;
+     return new Lookup{Status=error};
     }catch(ArgumentException){error="Portada: imagen no válida";}
     catch(InvalidDataException){error="Portada: respuesta inválida";}
    }

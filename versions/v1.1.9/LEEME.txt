@@ -28,7 +28,8 @@ CONECTAR A ALEXA
 NOVEDAD 1.1.9 — CORRECCIÓN DE PORTADAS
 Se corrigió la lectura del nombre del artista en las respuestas de MusicBrainz
 y se añadió la búsqueda de la portada de la edición individual si no existe
-la portada del grupo. Ahora se distingue falta de coincidencias, errores de
+la portada del grupo, con más tiempo de espera y alternativas si un servidor
+de imagen no responde. Ahora se distingue falta de coincidencias, errores de
 conexión, errores HTTP y respuestas inválidas. Las imágenes se validan antes
 de mostrarlas; el fondo sigue los colores de la portada, sin verde fijo.
 
