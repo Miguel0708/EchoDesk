@@ -6,8 +6,8 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| 1.2.1 (en verificación) | Paquete de usuario separado de las pruebas de desarrollo. | [v1.2.1](versions/v1.2.1) | [ZIP para Windows](downloads/EchoDesk_1.2.1_Windows.zip) |
-| 1.2.0 (alerta de Defender, pendiente de revisión) | Biblioteca local de portadas, enlaces Spotify y pausa ante HTTP 503. | [v1.2.0](versions/v1.2.0) | [ZIP para Windows](downloads/EchoDesk_1.2.0_Windows.zip) |
+| 1.2.1 (actual) | Paquete de usuario separado de las pruebas de desarrollo. | [v1.2.1](versions/v1.2.1) | [Release 1.2.1](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.1) |
+| 1.2.0 (alerta de Defender, pendiente de revisión) | Biblioteca local de portadas, enlaces Spotify y pausa ante HTTP 503. | [v1.2.0](versions/v1.2.0) | Conservado como histórico; no instalar si Defender lo bloquea. |
 | 1.1.9 | Corrección de identificación del artista, búsqueda por edición y diagnóstico de portadas. | [v1.1.9](versions/v1.1.9) | [ZIP para Windows](downloads/EchoDesk_1.1.9_Windows.zip) |
 | 1.1.8 | Portada alternativa de catálogo y fondo difuminado dinámico, sin verde fijo. | [v1.1.8](versions/v1.1.8) | [ZIP para Windows](downloads/EchoDesk_1.1.8_Windows.zip) |
 | 1.1.7 | Panel de reproducción de Spotify con portada, canción y artista; controles simplificados. | [v1.1.7](versions/v1.1.7) | [ZIP para Windows](downloads/EchoDesk_1.1.7_Windows.zip) |
@@ -24,7 +24,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 Descarga la versión actual desde [GitHub Releases](https://github.com/Miguel0708/EchoDesk/releases) o desde el ZIP en `downloads/`.
 
-**Aviso de seguridad:** el ZIP 1.2.0 contenía un archivo de pruebas señalado como `Trojan:Script/Wacatac.H!ml` por Microsoft Defender en un equipo. No ejecutes ese ZIP si fue bloqueado; no desactives el antivirus ni crees exclusiones. Las pruebas permanecen en el repositorio para revisión. El paquete 1.2.1 las separa de la distribución y está pendiente de verificación.
+**Aviso de seguridad:** el ZIP 1.2.0 contenía un archivo de pruebas señalado como `Trojan:Script/Wacatac.H!ml` por Microsoft Defender en un equipo. No ejecutes ese ZIP si fue bloqueado; no desactives el antivirus ni crees exclusiones. Las pruebas permanecen en el repositorio para revisión. El paquete 1.2.1 separa las pruebas de la distribución. El [examen personalizado de Defender y las pruebas de Windows](https://github.com/Miguel0708/EchoDesk/actions/runs/51286032191) no reportaron detecciones en el paquete 1.2.1 o su ejecutable, con el motor activo y la protección en tiempo real inactiva en el runner. Esto no certifica la seguridad ni confirma un falso positivo en 1.2.0. El ejecutable no está firmado digitalmente.
 
 ## Instalación
 
@@ -33,7 +33,7 @@ Descarga la versión actual desde [GitHub Releases](https://github.com/Miguel070
 3. El instalador compila `EchoDesk.exe` mediante .NET Framework incluido en Windows; no se incluye un ejecutable precompilado.
 4. Conecta el PC y Alexa a la misma red Wi-Fi privada. Abre Silk, introduce la dirección local del configurador y vincula con el PIN.
 
-Si actualizas desde 1.0, el instalador de 1.2.0 está diseñado para conservar tu configuración.
+Si actualizas desde 1.0, el instalador de 1.2.1 está diseñado para conservar tu configuración.
 
 - [Guía de la versión 1.2.1](versions/v1.2.1/LEEME.txt)
 - [Guía de la versión 1.2.0](versions/v1.2.0/LEEME.txt)
