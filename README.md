@@ -6,13 +6,14 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| **1.1.3 (recomendada)** | Navegación sin robar foco y controles aislados de Spotify mediante sesiones de Windows. | [v1.1.3](versions/v1.1.3) | [ZIP para Windows](downloads/EchoDesk_1.1.3_Windows.zip) |
+| **1.1.4 (más reciente)** | Identidad visual e iconos nuevos, detección ampliada de sesiones de Spotify y diagnóstico mejorado. | [v1.1.4](versions/v1.1.4) | [ZIP para Windows](downloads/EchoDesk_1.1.4_Windows.zip) |
+| 1.1.3 | Navegación sin robar foco y controles aislados de Spotify mediante sesiones de Windows. | [v1.1.3](versions/v1.1.3) | [ZIP para Windows](downloads/EchoDesk_1.1.3_Windows.zip) |
 | 1.1.2 | Correcciones de compilación CS0051 y CS0136; incluye todas las funciones de 1.1. | [v1.1.2](versions/v1.1.2) | [ZIP para Windows](downloads/EchoDesk_1.1.2_Windows.zip) |
 | 1.1.1 (histórica) | Corrección de compilación CS0051; incluye todas las funciones de 1.1. | [v1.1.1](versions/v1.1.1) | [ZIP para Windows](downloads/EchoDesk_1.1.1_Windows.zip) |
 | 1.1 (histórica) | Detección de aplicaciones, iconos de Windows, submenús para Spotify, Discord y OBS, y menús personalizados. | [v1.1](versions/v1.1) | [ZIP para Windows](downloads/EchoDesk_1.1_Windows.zip) |
 | 1.0 (histórica) | Panel inicial, perfiles, botones personalizados, audio, aplicaciones, control del sistema, métricas y vinculación por PIN. | [v1.0](versions/v1.0) | [ZIP para Windows](downloads/EchoDesk_1.0_Windows.zip) |
 
-**Importante:** las versiones originales 1.0 y 1.1 tenían un error de compilación CS0051; la 1.1.1 todavía tenía un conflicto de nombres CS0136. Para instalar utiliza la versión 1.1.3.
+**Importante:** las versiones originales 1.0 y 1.1 tenían un error de compilación CS0051; la 1.1.1 todavía tenía un conflicto de nombres CS0136. La 1.1.4 conserva las correcciones anteriores; su compilación en Windows está pendiente de verificación.
 
 La 1.1.3 está publicada en [Releases](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.1.3), con enlace de descarga al ZIP en `downloads/`.
 
@@ -23,14 +24,15 @@ La 1.1.3 está publicada en [Releases](https://github.com/Miguel0708/EchoDesk/re
 3. El instalador compila `EchoDesk.exe` mediante .NET Framework incluido en Windows; no se incluye un ejecutable precompilado.
 4. Conecta el PC y Alexa a la misma red Wi-Fi privada. Abre Silk, introduce la dirección local del configurador y vincula con el PIN.
 
-Si actualizas desde 1.0, el instalador de 1.1.3 está diseñado para conservar tu configuración.
+Si actualizas desde 1.0, el instalador de 1.1.4 está diseñado para conservar tu configuración.
 
+- [Guía de la versión 1.1.4](versions/v1.1.4/LEEME.txt)
 - [Guía de la versión 1.1.3](versions/v1.1.3/LEEME.txt)
 - [Guía de la versión 1.1.2](versions/v1.1.2/LEEME.txt)
 - [Guía de la versión 1.1.1](versions/v1.1.1/LEEME.txt)
 - [Guía de la versión 1.1](versions/v1.1/LEEME.txt)
 - [Guía de la versión 1.0](versions/v1.0/LEEME.txt)
 
-**Estado:** versiones iniciales de desarrollo. La versión 1.1.3 pasó compilación y pruebas de regresión en Windows mediante GitHub Actions. Se probaron casos simulados de sesiones de Spotify y navegador; todavía falta verificar el funcionamiento con Spotify y Echo Show 5 reales y la clasificación de antivirus. Usa EchoDesk solamente en una red local privada de confianza: HTTP no cifrado. No abras puertos del router ni desactives el firewall. Algunas acciones requieren atajos configurados en los programas instalados.
+**Estado:** versiones iniciales de desarrollo. La 1.1.4 pasó las pruebas JavaScript del panel; queda pendiente la verificación de compilación y regresión en Windows. La versión 1.1.3 pasó compilación y pruebas de regresión en Windows mediante GitHub Actions. Se probaron casos simulados de sesiones de Spotify y navegador; todavía falta verificar el funcionamiento con Spotify y Echo Show 5 reales y la clasificación de antivirus. Usa EchoDesk solamente en una red local privada de confianza: HTTP no cifrado. No abras puertos del router ni desactives el firewall. Algunas acciones requieren atajos configurados en los programas instalados.
 
 EchoDesk es un proyecto independiente, no afiliado a Amazon, Elgato ni a los demás proveedores mencionados.
