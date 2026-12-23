@@ -41,7 +41,12 @@ jobs:
             $actual = Get-ChildItem $root.FullName -Recurse -File | ForEach-Object { $_.FullName.Substring($root.FullName.Length+1) }
             if (Compare-Object $expected $actual) { throw 'El paquete no coincide con los archivos de instalacion.' }
             foreach ($name in $actual) {
-              if ((Get-FileHash (Join-Path $sourceRoot $name)).Hash -ne (Get-FileHash (Join-Path $root.FullName $name)).Hash) { throw "Archivo diferente del codigo fuente: $name" }
+              # Compare raw ZIP bytes with the committed blob, not the Windows checkout's CRLF conversion.
+              $gitPath = "versions/v$version/" + ($name -replace '\\','/')
+              $expectedBlob = git rev-parse "HEAD:$gitPath"
+              if ($LASTEXITCODE -ne 0) { throw "No se encontro el blob: $gitPath" }
+              $actualBlob = git hash-object --no-filters (Join-Path $root.FullName $name)
+              if ($LASTEXITCODE -ne 0 -or $expectedBlob -ne $actualBlob) { throw "Archivo diferente del codigo fuente: $name" }
             }
             Write-Host 'PASS: paquete de usuario coincide con codigo fuente y no incluye pruebas'
           }
