@@ -6,6 +6,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
+| 1.1.3 (en pruebas) | Navegación sin robar foco y controles aislados de Spotify mediante sesiones de Windows. | [v1.1.3](versions/v1.1.3) | [ZIP para Windows](downloads/EchoDesk_1.1.3_Windows.zip) |
 | **1.1.2 (recomendada)** | Correcciones de compilación CS0051 y CS0136; incluye todas las funciones de 1.1. | [v1.1.2](versions/v1.1.2) | [ZIP para Windows](downloads/EchoDesk_1.1.2_Windows.zip) |
 | 1.1.1 (histórica) | Corrección de compilación CS0051; incluye todas las funciones de 1.1. | [v1.1.1](versions/v1.1.1) | [ZIP para Windows](downloads/EchoDesk_1.1.1_Windows.zip) |
 | 1.1 (histórica) | Detección de aplicaciones, iconos de Windows, submenús para Spotify, Discord y OBS, y menús personalizados. | [v1.1](versions/v1.1) | [ZIP para Windows](downloads/EchoDesk_1.1_Windows.zip) |
@@ -22,6 +23,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 Si actualizas desde 1.0, el instalador de 1.1.2 está diseñado para conservar tu configuración.
 
+- [Guía de la versión 1.1.3](versions/v1.1.3/LEEME.txt)
 - [Guía de la versión 1.1.2](versions/v1.1.2/LEEME.txt)
 - [Guía de la versión 1.1.1](versions/v1.1.1/LEEME.txt)
 - [Guía de la versión 1.1](versions/v1.1/LEEME.txt)
