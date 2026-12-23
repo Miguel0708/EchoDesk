@@ -1,0 +1,36 @@
+name: Verificar compilacion de Windows
+
+on:
+  push:
+    paths:
+      - 'versions/**'
+      - 'downloads/**'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compilar el ZIP mas reciente con el compilador del instalador
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if (!$archive) { throw 'No se encontro el paquete.' }
+          $extract = Join-Path $env:RUNNER_TEMP 'EchoDesk-test'
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath $extract -Force
+          $root = Get-ChildItem $extract -Directory | Select-Object -First 1
+          $src = Join-Path $root.FullName 'src\EchoDesk.cs'
+          $dashboard = Join-Path $root.FullName 'src\dashboard.html'
+          $out = Join-Path $env:RUNNER_TEMP 'EchoDesk.exe'
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $compileArgs = @('/nologo','/target:winexe','/platform:anycpu','/optimize+','/codepage:65001',"/out:$out",'/reference:System.dll','/reference:System.Core.dll','/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll','/reference:System.Web.Extensions.dll',"/resource:$dashboard,dashboard.html",$src)
+          & $compiler @compileArgs
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $out)) { throw 'Error de compilacion.' }
+          Write-Host ('Compilacion exitosa: ' + $archive.Name)
