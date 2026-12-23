@@ -14,7 +14,7 @@ permissions:
 jobs:
   compile:
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compilar el ZIP mas reciente con el compilador del instalador
@@ -30,11 +30,48 @@ jobs:
           $build = Join-Path $root.FullName 'instalacion\Compilar.ps1'
           & $build -OutputPath $out
           Write-Host ('Compilacion exitosa: ' + $archive.Name)
+          $version = $archive.BaseName -replace '^EchoDesk_', '' -replace '_Windows
+          if ($LASTEXITCODE -ne 0) { throw 'Prueba del dashboard fallida.' }
+
+      - name: Consulta real del catalogo de portadas (1.1.9)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ($archive.BaseName -eq 'EchoDesk_1.1.9_Windows') {
+            & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --catalog-smoke
+            if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
+          }
+
+      - name: Consulta real de las tres portadas Spotify (1.2.0)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ($archive.BaseName -in @('EchoDesk_1.2.0_Windows','EchoDesk_1.2.1_Windows')) {
+            & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --spotify-smoke
+            if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
+          }
+, ''
+          $sourceRoot = $root.FullName
+          $sourceBuild = $build
+          if ([version]$version -ge [version]'1.2.1') {
+            $sourceRoot = (Resolve-Path "versions/v$version").Path
+            $sourceBuild = Join-Path $sourceRoot 'instalacion\Compilar.ps1'
+            if (Test-Path (Join-Path $root.FullName 'tests')) { throw 'El ZIP distribuido no debe contener pruebas de desarrollo.' }
+            $expected = Get-ChildItem $sourceRoot -Recurse -File | ForEach-Object { $_.FullName.Substring($sourceRoot.Length+1) } | Where-Object { $_ -notlike 'tests\*' }
+            $actual = Get-ChildItem $root.FullName -Recurse -File | ForEach-Object { $_.FullName.Substring($root.FullName.Length+1) }
+            if (Compare-Object $expected $actual) { throw 'El paquete no coincide con los archivos de instalacion.' }
+            foreach ($name in $actual) {
+              if ((Get-FileHash (Join-Path $sourceRoot $name)).Hash -ne (Get-FileHash (Join-Path $root.FullName $name)).Hash) { throw "Archivo diferente del codigo fuente: $name" }
+            }
+            Write-Host 'PASS: paquete de usuario coincide con codigo fuente y no incluye pruebas'
+          }
           $tests = Join-Path $env:RUNNER_TEMP 'RegressionTests.exe'
-          & $build -OutputPath $tests -Tests
+          & $sourceBuild -OutputPath $tests -Tests
           & $tests
           if ($LASTEXITCODE -ne 0) { throw 'Pruebas de regresion fallidas.' }
-          node (Join-Path $root.FullName 'tests\dashboard.test.js')
+          node (Join-Path $sourceRoot 'tests\dashboard.test.js')
           if ($LASTEXITCODE -ne 0) { throw 'Prueba del dashboard fallida.' }
 
       - name: Consulta real del catalogo de portadas (1.1.9)
@@ -55,4 +92,46 @@ jobs:
           if ($archive.BaseName -eq 'EchoDesk_1.2.0_Windows') {
             & (Join-Path $env:RUNNER_TEMP 'RegressionTests.exe') --spotify-smoke
             if ($LASTEXITCODE -ne 0) { throw 'Consulta real fallida; verificar el diagnostico.' }
+          }
+
+      - name: Analisis de seguridad del paquete y ejecutable con Microsoft Defender
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ([version]($archive.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') -lt [version]'1.2.1') { return }
+          try {
+            $status = Get-MpComputerStatus
+          } catch {
+            Write-Host 'DEFENDER_RESULT: UNAVAILABLE - no se pudo consultar el servicio'
+            throw
+          }
+          $status | Select-Object AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AMRunningMode | Format-List
+          if (!$status.AMServiceEnabled -or !$status.AntivirusEnabled -or $status.AMRunningMode -ne 'Normal') {
+            Write-Host 'DEFENDER_RESULT: UNAVAILABLE - motor antivirus inactivo o no disponible en el runner'
+            throw 'No se puede afirmar que el paquete ha sido analizado.'
+          }
+          $exe = Join-Path $env:RUNNER_TEMP 'EchoDesk.exe'
+          $extract = Join-Path $env:RUNNER_TEMP 'EchoDesk-test'
+          $archiveHash = (Get-FileHash $archive.FullName).Hash
+          $exeHash = (Get-FileHash $exe).Hash
+          try {
+            Start-MpScan -ScanType CustomScan -ScanPath $archive.FullName
+            Start-MpScan -ScanType CustomScan -ScanPath $extract
+            Start-MpScan -ScanType CustomScan -ScanPath $exe
+            $detections = @(Get-MpThreatDetection | Where-Object { $_.Resources -and ($_.Resources -join ' ') -match [regex]::Escape($archive.Name) -or $_.Resources -and ($_.Resources -join ' ') -match [regex]::Escape($extract) -or $_.Resources -and ($_.Resources -join ' ') -match [regex]::Escape($exe) })
+            if ($detections.Count -gt 0 -or !(Test-Path $archive.FullName) -or !(Test-Path $exe)) {
+              Write-Host 'DEFENDER_RESULT: DETECTED - revisar detecciones antes de distribuir'
+              $detections | Select-Object ThreatID,Resources,ActionSuccess | Format-List
+              throw 'Deteccion o archivo retirado por Defender.'
+            }
+            if ((Get-FileHash $archive.FullName).Hash -ne $archiveHash -or (Get-FileHash $exe).Hash -ne $exeHash) {
+              Write-Host 'DEFENDER_RESULT: DETECTED - contenido alterado durante el analisis'
+              throw 'Archivos modificados durante el analisis.'
+            }
+            Write-Host 'DEFENDER_RESULT: NO_DETECTIONS - escaneo personalizado completado'
+          } catch {
+            Write-Host 'DEFENDER_SCAN_EXCEPTION'
+            throw
           }

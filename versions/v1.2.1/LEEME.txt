@@ -1,0 +1,275 @@
+ECHODESK 1.2.1 — CONTROL TÁCTIL PARA TU PC
+Windows 10 / 11 · Amazon Echo Show 5 · Navegador Silk
+=====================================================
+
+INSTALACIÓN EN WINDOWS
+1. Descarga el ZIP en tu laptop. Clic derecho > Extraer todo.
+2. Abre la carpeta EchoDesk_1_1_7 y ejecuta Instalar.cmd (doble clic).
+   No ejecutes el instalador dentro del visor de ZIP.
+3. El instalador usa el compilador de .NET Framework incorporado en
+   Windows para crear EchoDesk.exe. No necesita Python, Node, una cuenta
+   ni una suscripción. El ejecutable no viene precompilado ni firmado.
+4. Elige si quieres que EchoDesk se inicie automáticamente con Windows.
+5. Se abre el configurador en el navegador de la laptop. El icono del
+   programa queda en el área de notificaciones, junto al reloj. Si Windows
+   pide permiso de red, permite solo redes privadas en una red de confianza.
+   Puedes volver a abrir el configurador desde el escritorio o el icono.
+
+CONECTAR A ALEXA
+1. Conecta la laptop y el Echo Show 5 a la misma red Wi-Fi de confianza.
+2. En tu Echo Show, di: «Alexa, abre Silk» (o «Alexa, open Silk»).
+3. En la barra de direcciones escribe una de las direcciones del configurador,
+   incluyendo http:// y el puerto. Por ejemplo: http://192.168.1.105:8765/
+   El ejemplo NO es tu dirección real. Usa la que aparece en tu propia PC.
+4. Introduce el PIN de seis dígitos que muestra el configurador. Guarda la
+   página en favoritos de Silk para volver a ella con facilidad.
+5. Pulsa un botón para enviar una orden. Los perfiles cambian con las pestañas.
+
+NOVEDAD 1.2.1 — PAQUETE DE INSTALACIÓN SEPARADO
+El ZIP para usuarios contiene únicamente el código y los recursos necesarios
+para instalar EchoDesk. Las pruebas de desarrollo siguen disponibles,
+sin cambios, en versions/v1.2.1/tests del repositorio y se ejecutan en CI.
+En 1.2.0 Microsoft Defender señaló tests/dashboard.test.js dentro del ZIP
+como Trojan:Script/Wacatac.H!ml en un equipo. Es un script Node.js de pruebas,
+no parte de la instalación ni del programa en ejecución. La inspección del
+código no sustituye el análisis de seguridad por Microsoft.
+No desactives ni configures excepciones de antivirus. Si aparece una
+detección, no ejecutes el archivo y consulta el historial de protección.
+Consulta en GitHub Releases el resultado de la comprobación de Defender
+y el hash SHA-256 del ZIP. Las funciones de EchoDesk no han cambiado.
+
+NOVEDAD 1.2.0 — BIBLIOTECA DE PORTADAS Y ERROR HTTP 503
+Si MusicBrainz devuelve HTTP 503 o 429, EchoDesk pausa las consultas al
+catálogo durante al menos un minuto; respeta Retry-After hasta 15 minutos.
+Incluye enlaces públicos verificados a Bichiyal, SUERTE y De Lejitos - Remix.
+EchoDesk consulta Spotify oEmbed para sus miniaturas sin iniciar sesión.
+La biblioteca inicial no es un buscador completo de Spotify. Para añadir
+otra canción, reprodúcela y abre Spotify en el configurador del PC. En
+Biblioteca de portadas pega su enlace de Spotify (Compartir > Copiar enlace
+de la canción) o importa una imagen JPG/PNG de tu equipo. Asegúrate de
+seleccionar la portada correcta; Ben Dodson puede usarse manualmente para
+buscar imágenes, pero EchoDesk no automatiza ese sitio.
+Los enlaces e imágenes añadidos voluntariamente se conservan en data/covers.
+No se guarda un historial de reproducción. En la biblioteca, Quitar
+personalizada elimina el enlace o imagen de la canción actual. El método
+normal de sesión multimedia de Windows conserva la prioridad. El fondo
+difuminado sigue la portada. La búsqueda automática no garantiza todas
+las canciones; la disponibilidad depende de los servicios externos.
+
+NOVEDAD 1.1.9 — CORRECCIÓN DE PORTADAS
+Se corrigió la lectura del nombre del artista en las respuestas de MusicBrainz
+y se añadió la búsqueda de la portada de la edición individual si no existe
+la portada del grupo, con más tiempo de espera y alternativas si un servidor
+de imagen no responde. Ahora se distingue falta de coincidencias, errores de
+conexión, errores HTTP y respuestas inválidas. Las imágenes se validan antes
+de mostrarlas; el fondo sigue los colores de la portada, sin verde fijo.
+
+NOVEDAD 1.1.8 — PORTADA Y FONDO DINÁMICO
+El panel de Spotify muestra la portada sobre un fondo difuminado basado
+en sus colores, con controles translúcidos y texto de alto contraste.
+Si Windows no proporciona la imagen, EchoDesk consulta MusicBrainz y Cover
+Art Archive desde el PC con el título y artista actuales (y álbum si se conoce).
+No requiere iniciar sesión ni claves. La consulta solo se realiza al abrir
+el submenú de Spotify, con caché temporal en memoria y límite de solicitudes.
+La portada de catálogo puede corresponder a otra edición del mismo tema si
+Spotify no comunica el álbum; no se elige una canción o artista diferente.
+Si no hay coincidencia o conexión a Internet, se mantiene un fondo neutro.
+La portada original de Windows tiene prioridad. No se guardan historiales.
+Más información: https://musicbrainz.org/doc/Cover_Art_Archive
+Los controles, perfiles y atajos existentes se conservan.
+
+NOVEDAD 1.1.7 — EN REPRODUCCIÓN
+El submenú de Spotify ahora muestra una tarjeta de reproducción con portada,
+nombre de la canción, artista y estado; se actualiza periódicamente mientras
+estás en ese menú. Conserva Anterior, Play / pausa, Siguiente y volumen PC.
+Se quitan Aleatorio, Repetir y Abrir Spotify de este submenú. Se conservan
+los botones personalizados, demás perfiles y el PIN. La migración a schema 4
+guarda una copia settings.json.before-1.1.7 antes de cambiar los menús.
+Abre Spotify en tu PC para iniciar música; no se abre la aplicación al navegar.
+La portada y los datos se obtienen directamente de la sesión de Spotify que
+publica Windows Media Control. Si Windows solo detecta Chrome, EchoDesk
+intenta leer artista/canción del título de la ventana de Spotify — puede no
+estar disponible, especialmente en pausa. No inventa imágenes o lee Chrome.
+En ese caso la versión 1.1.9 intenta buscarla en el catálogo anterior. Si aparece la opción de superposición
+de escritorio al usar teclas multimedia en Ajustes de Spotify, actívala,
+reinicia Spotify y reproduce una canción en esta PC. No se necesita cuenta
+adicional. La búsqueda alternativa de 1.1.9 sí consulta título y artista a servicios externos. Solo pueden
+consultar estos datos los dispositivos vinculados y el configurador local.
+Esta función requiere validación con Spotify real y el Echo Show.
+
+NOVEDAD 1.1.6 — ATAJOS DEL TECLADO NUMÉRICO (VOICEMOD)
+En el configurador de tu PC, crea o edita un botón y selecciona
+Atajo de teclado. Pulsa Capturar atajo y presiona, por ejemplo, la tecla
+1 del pad numérico. Aparecerá Numpad1. También puedes escribirlo a mano.
+Usa Numpad0 a Numpad9, NumpadAdd (+), NumpadSubtract (-),
+NumpadMultiply (*), NumpadDivide (/), NumpadDecimal (punto/coma) y
+NumpadEnter (distinto del Enter normal). Ejemplo: Ctrl+Numpad5.
+Los números normales siguen funcionando como antes. Bloq Num no se cambia
+automáticamente: actívalo en tu teclado para que coincidan tus atajos.
+Guarda el botón y pulsa Guardar cambios; prueba con Voicemod abierto y
+el mismo atajo global registrado. EchoDesk usa SendInput con códigos de
+tecla y scan codes diferenciados. Si Voicemod ignora eventos inyectados
+o se ejecuta con permisos superiores, el atajo puede no funcionar.
+No se ha validado todavía con Voicemod real.
+
+CORRECCIÓN 1.1.5
+Si Windows solo detecta Chrome.UserData.Profile1 aunque Spotify de escritorio
+esté abierto, EchoDesk intenta primero su sesión multimedia y, si no existe
+o no admite la acción, busca los controles accesibles dentro de Spotify.exe
+(Windows UI Automation). No utiliza las teclas multimedia globales ni enfoca
+la ventana. El botón elegido debe pertenecer al proceso Spotify de escritorio;
+si los controles son ambiguos o no están disponibles, muestra un diagnóstico.
+No reintenta una acción que pudo haberse enviado ya a una sesión multimedia.
+Para probar: abre Spotify, inicia una canción con salida en Esta computadora
+y deja la ventana abierta detrás de las demás (no minimizada). Si existe
+Mostrar superposición de escritorio al usar teclas multimedia en Ajustes de
+Spotify, actívala y reinicia Spotify. La compatibilidad de los controles
+accesibles depende de la versión e idioma (español/inglés) de Spotify.
+Aún falta probar la vía de accesibilidad con Spotify real en tu PC.
+
+CORRECCIÓN 1.1.4
+Nueva identidad visual minimalista: monitor blanco con ondas azules de eco.
+El icono se integra en el ejecutable, accesos directos de Inicio y escritorio,
+bandeja de notificaciones, encabezado y favicon del panel web.
+Amplía la detección de la sesión de Spotify de escritorio para admitir
+identificadores cortos y rutas del ejecutable. Si sigue sin reconocerse,
+el mensaje distingue entre ninguna sesión publicada por Windows y sesiones
+con identificadores no reconocidos. Conserva el control exclusivo de Spotify
+sin enviar teclas multimedia globales ni cambiar el foco. Si la reproducción
+está dirigida a otro dispositivo mediante Spotify Connect, selecciona esta PC.
+No se ha probado en un equipo Windows con Spotify real; si falla, comparte
+el nuevo mensaje de diagnóstico.
+
+CORRECCIÓN 1.1.3
+Se conserva la corrección CS0051 de 1.1.1: AppContext es interno,
+igual que Server. Se corrige CS0136 al dar nombres diferentes a las
+variables y parámetros de expresiones lambda en AddApplicationMenus.
+Se conservan las correcciones anteriores. Se añaden navegación sin cambiar
+de ventana y controles exclusivos de Spotify. La configuración se migra
+a schema 3, con copia de respaldo de settings.json antes de actualizarse.
+
+NOVEDADES 1.1: APLICACIONES, ICONOS Y SUBMENÚS
+Si ya tienes la versión 1.0 instalada, ejecuta Instalar.cmd de esta nueva
+versión. Se reemplaza el ejecutable y se conservan el PIN, los botones y
+la configuración. Los botones existentes de Spotify y Discord reciben su
+submenú de forma automática cuando se abre la nueva versión por primera vez.
+
+Desde el configurador de tu PC:
+1. Selecciona un perfil principal y pulsa «+ Aplicación instalada».
+2. Busca una aplicación. Se detectan accesos directos del menú Inicio y del
+   escritorio, además de aplicaciones que Windows devuelve con Get-StartApps.
+   La lista no es un inventario exhaustivo de todo el software del equipo.
+3. Pulsa Añadir. Con «Crear o vincular un submenú automáticamente» activado,
+   EchoDesk crea un submenú. Spotify, Discord y OBS tienen plantillas de
+   controles; los demás programas reciben un menú editable con un botón para
+   abrirlos de nuevo y espacio para tus propios atajos y acciones.
+4. Si no encuentras el programa, pulsa «Buscar un acceso directo o .exe».
+   Se abre un selector de archivos de Windows. También puedes usar Editar >
+   Examinar en un botón personalizado.
+5. Guarda cambios. Alexa recibe los botones, los submenús y sus iconos.
+6. Al tocar un botón vinculado a un submenú, Alexa entra al menú sin abrir
+   ni enfocar su programa. Para iniciar Spotify, ábrelo en la PC. Los demás submenús pueden
+   conservar su botón «Abrir aplicación». «Atrás» vuelve sin cerrar programas. Los botones sin submenú
+   ejecutan su acción normalmente.
+
+Los iconos se extraen de Windows (del ejecutable, acceso directo o identidad
+AppsFolder). Si Windows no proporciona un icono específico, se muestra su
+icono genérico o el símbolo alternativo elegido. No se descargan logotipos.
+En Editar puedes desactivar el icono automático, cambiar el símbolo o pulsar
+Detectar icono para previsualizarlo. Para editar un submenú, selecciónalo en
+el desplegable del editor (aparece con ↳). Puedes ligar botones a submenús
+existentes desde «Al pulsar, abrir también este submenú».
+
+CONTROLES DE SPOTIFY Y DISCORD
+- Spotify: anterior, siguiente, play/pausa, aleatorio y repetir se envían
+  directamente a la sesión de Spotify de escritorio mediante Windows Media
+  Control (Windows 10/11 actualizado) o, si no está disponible, a sus
+  botones accesibles en la ventana de Spotify.exe. Nunca se envían teclas multimedia
+  globales ni se cambia el foco de la ventana para estas acciones. Abre
+  Spotify y reproduce una canción primero; si no existe una sesión reconocida y tampoco un control accesible único,
+  se muestra un error sin controlar otra app. El Spotify del navegador no se
+  admite. Volumen PC +/− controla todo el equipo; el perfil Audio sigue
+  utilizando los controles multimedia globales.
+- Discord: abre Discord de escritorio > Ajustes de usuario > Atajos de teclado.
+  Añade Alternar silencio (Toggle Mute) con Ctrl+Shift+M y Alternar
+  ensordecimiento (Toggle Deafen) con Ctrl+Shift+D. Sal de Ajustes y prueba
+  ambos atajos antes de usar Alexa. EchoDesk los envía a Windows, no consulta
+  el estado real de Discord. Si los atajos globales no están configurados,
+  pueden no funcionar o afectar a otra aplicación activa. No se muestra un
+  indicador de mute/deafen confirmado ni de aleatorio/repetir confirmado.
+- OBS: los botones de escenas requieren los mismos atajos globales establecidos
+  en OBS. Para añadir otras funciones, configura tu propio atajo y botón.
+- Otras apps: EchoDesk no puede descubrir por sí solo comandos internos de un
+  programa. Puedes asignar atajos de teclado, ejecutables, enlaces y menús.
+
+FUNCIONES
+Inicio: Spotify, Discord, Steam, Fortnite, volumen, silencio y reproducción.
+Audio: controles multimedia y alternancia del micrófono predeterminado.
+Streaming: abre OBS y ejecuta Ctrl+Shift+F1, F2 o F3. Para que las escenas
+cambien, debes configurar manualmente esos mismos atajos globales en OBS.
+Sistema: explorador, administrador de tareas, bloqueo, suspensión, apagado y
+reinicio. El apagado y reinicio se confirman y se programan con 15 segundos
+para cancelar. Guarda tus trabajos antes de usar estas acciones.
+Los botones de aplicaciones requieren que dichas aplicaciones estén instaladas
+(o, en algunos casos, abren la versión web si no se encuentra la aplicación).
+Si un juego o programa no abre, edita su botón para usar su ruta o acceso directo.
+El panel muestra uso CPU, RAM y temperatura de una GPU NVIDIA cuando está
+accesible mediante nvidia-smi; no muestra temperatura CPU.
+
+PERSONALIZAR
+En el configurador que se abre en la propia PC puedes añadir/renombrar perfiles,
+crear botones, cambiar su orden, colores, textos, iconos y funciones.
+Pulsa Guardar cambios antes de probar botones nuevos o editados.
+Los cambios aparecen en Alexa tras unos segundos. Admite hasta 24 perfiles o submenús,
+24 botones por perfil y 8 por página.
+Para iniciar un programa personalizado, selecciona Abrir archivo o programa y
+escribe su ruta así: C:\Ruta\programa.exe. Usa argumentos solo si los conoces.
+Los atajos se envían a la sesión y ventana activa: no todos los juegos los aceptan.
+Los controles multimedia dependen de la aplicación activa de Windows.
+
+SI EL ECHO SHOW NO CONECTA
+- Comprueba que EchoDesk está abierto en el área de notificaciones de Windows.
+- Comprueba la IP: puede cambiar si vuelves a conectar la laptop al Wi-Fi.
+- Prueba primero la dirección del panel desde el navegador de tu teléfono
+  conectado al mismo Wi-Fi. Si funciona allí pero no en Alexa, el problema
+  puede estar en Silk o en la generación del Echo Show.
+- Comprueba que tu red doméstica en Windows es Privada. No conviertas una
+  red pública, de hotel, universidad o desconocida en privada.
+- Si el firewall bloquea la conexión, abre Inicio > EchoDesk > Permitir red
+  privada. Esta opción solicita permisos de administrador y añade una regla
+  limitada al ejecutable, la subred local, los puertos 8765-8784 y el perfil Privado.
+- No desactives el firewall, no uses red pública y no abras puertos en el router.
+- Una Wi-Fi de invitados o una red con aislamiento de clientes puede impedir
+  que Alexa vea la PC, aunque ambas estén conectadas al mismo nombre de red.
+- Si Silk vuelve a la pantalla de inicio, vuelve a abrir tu favorito y vincula
+  si te lo pide. EchoDesk no puede controlar la política de pantalla de Alexa.
+- Si los datos de GPU aparecen como —, revisa el controlador NVIDIA; esa lectura
+  no está disponible en todos los equipos.
+
+PRIVACIDAD Y SEGURIDAD
+EchoDesk está diseñado para una red local de confianza, no para Internet.
+Utiliza PIN, cookies de sesión de 30 días y límite de intentos. El editor solo
+funciona desde el navegador de la propia laptop (dirección loopback).
+La conexión usa HTTP local, NO está cifrada. No compartas el PIN ni lo uses
+por redes ajenas; otro usuario con acceso a la red podría observar el tráfico.
+En el configurador pulsa Nuevo PIN para revocar las sesiones vinculadas.
+Cierra el programa desde su icono si no lo necesitas. No admite acceso remoto
+por Internet ni sigue controlando la laptop mientras está suspendida/apagada.
+
+DESINSTALAR
+Abre Inicio > EchoDesk > Desinstalar EchoDesk. Puedes conservar o borrar tus
+perfiles y eliminar la regla de firewall creada opcionalmente.
+
+ESTADO DE LA VERSIÓN
+Versión 1.2.1. El código fuente está incluido. Se verificaron los IDs HTML,
+la sintaxis JavaScript y la lógica del panel mediante datos simulados (PIN,
+iconos, navegación, vuelta al menú, importación de apps, plantillas de Discord
+y apps personalizadas, confirmaciones, editor y guardado). No se ha podido comprobar el
+renderizado en un Echo Show 5 ni probar una sesión real de Spotify y YouTube.
+Las pruebas del panel se ejecutan desde el código fuente en GitHub Actions;
+el ZIP de instalación no incluye las pruebas. Consulta los resultados de
+compilación, regresión y análisis de seguridad en GitHub Releases. El
+ejecutable se compila durante la instalación y no tiene firma digital.
+Las características dependen de Windows, los controladores, los programas
+instalados y la compatibilidad de Silk. No es una aplicación afiliada a Amazon,
+Elgato, NVIDIA, OBS ni los demás proveedores mencionados.
