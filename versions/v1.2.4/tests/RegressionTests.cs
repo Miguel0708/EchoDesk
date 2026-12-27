@@ -62,10 +62,10 @@ namespace EchoDesk {
    var autoTrack=new SpotifyTrack{title="Paper Stars - Remix",artist="Original Test Artist",album="Sample album",durationMs=25000};
    var apiTrack=new Dictionary<string,object>{{"track_id",1234},{"track_name","Paper Stars (Remix)"},{"artist_name","Original Test Artist"},{"album_name","Sample album"},{"track_length",25},{"has_subtitles",1},{"restricted",0}};
    Check(LicensedLyrics.Match(autoTrack,apiTrack),"automatic lyrics strict title artist edition and duration");
-   var wrong=new Dictionary<string,object>(apiTrack);wrong["track_name"]="Paper Stars";Check(!LicensedLyrics.Match(autoTrack,wrong),"automatic lyrics rejects non-remix");
-   wrong=new Dictionary<string,object>(apiTrack);wrong["album_name"]="Other release";Check(!LicensedLyrics.Match(autoTrack,wrong),"automatic lyrics rejects other album");
-   wrong=new Dictionary<string,object>(apiTrack);wrong["track_length"]=40;Check(!LicensedLyrics.Match(autoTrack,wrong),"automatic lyrics rejects other duration");
-   wrong=new Dictionary<string,object>(apiTrack);wrong["restricted"]=1;Check(!LicensedLyrics.Match(autoTrack,wrong),"automatic lyrics rejects restricted result");
+   var wrongLyricCandidate=new Dictionary<string,object>(apiTrack);wrongLyricCandidate["track_name"]="Paper Stars";Check(!LicensedLyrics.Match(autoTrack,wrongLyricCandidate),"automatic lyrics rejects non-remix");
+   wrongLyricCandidate=new Dictionary<string,object>(apiTrack);wrongLyricCandidate["album_name"]="Other release";Check(!LicensedLyrics.Match(autoTrack,wrongLyricCandidate),"automatic lyrics rejects other album");
+   wrongLyricCandidate=new Dictionary<string,object>(apiTrack);wrongLyricCandidate["track_length"]=40;Check(!LicensedLyrics.Match(autoTrack,wrongLyricCandidate),"automatic lyrics rejects other duration");
+   wrongLyricCandidate=new Dictionary<string,object>(apiTrack);wrongLyricCandidate["restricted"]=1;Check(!LicensedLyrics.Match(autoTrack,wrongLyricCandidate),"automatic lyrics rejects restricted result");
    Func<Dictionary<string,object>,Dictionary<string,object>> response=body=>new Dictionary<string,object>{{"message",new Dictionary<string,object>{{"header",new Dictionary<string,object>{{"status_code",200}}},{"body",body}}}};
    int calls=0;
    var autoResult=LicensedLyrics.Find(autoTrack,"synthetic-key",(method,parameters,secret)=>{
@@ -79,7 +79,7 @@ namespace EchoDesk {
    });
    Check(calls==2&&autoResult.lines.Length==2&&autoResult.lines[1].ms==3000&&autoResult.source=="musixmatch"&&autoResult.notice=="Original synthetic fixture","automatic licensed LRC and attribution parsed (simulated)");
    calls=0;
-   var mismatched=LicensedLyrics.Find(autoTrack,"synthetic-key",(method,parameters,secret)=>{calls++;return response(new Dictionary<string,object>{{"track",wrong}});});
+   var mismatched=LicensedLyrics.Find(autoTrack,"synthetic-key",(method,parameters,secret)=>{calls++;return response(new Dictionary<string,object>{{"track",wrongLyricCandidate}});});
    Check(calls==1&&mismatched.lines.Length==0,"no lyric retrieval for mismatched or restricted track");
    var restricted=LicensedLyrics.Find(autoTrack,"synthetic-key",(method,parameters,secret)=>method=="matcher.track.get"?response(new Dictionary<string,object>{{"track",apiTrack}}):response(new Dictionary<string,object>{{"subtitle",new Dictionary<string,object>{{"subtitle_body","[00:01]Paper stars"},{"restricted",1}}}}));
    Check(restricted.lines.Length==0,"restricted subtitle body never displayed");
