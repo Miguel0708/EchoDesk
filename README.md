@@ -1,3 +1,12 @@
+## EchoDesk 1.5.0 — Centro de control de escritorio y Battery Hub
+
+- **Aplicación de Windows independiente** con WebView2 integrado: ya no abre el configurador en Chrome/Edge por defecto. El SDK oficial redistribuible está incluido, con licencia y hashes. Requiere WebView2 Runtime; si falta, la ventana muestra instrucciones y un panel alternativo.
+- **Conexión inteligente:** detecta IP privada, Wi-Fi o Ethernet, ordena interfaces con puerta de enlace, refresca cada 4 segundos y permite copiar la dirección. QR local sin PIN para móviles. Silk sigue usando la dirección local y PIN; tras un cambio de red hay que usar la dirección nueva.
+- **Battery Hub:** panel General/Inicio con detección de laptop/escritorio por información del sistema, batería y carga de Windows cuando existe, periféricos Bluetooth conectados y mandos compatibles. No inventa niveles: guion cuando Windows no los informa.
+- Conserva Spotify, perfiles, segunda pantalla, resolución y entrada táctil de 1.4.0. El monitor virtual sigue requiriendo su controlador independiente.
+- Windows 10/11 x64 o x86; ARM64 nativo no incluido. Extrae el ZIP y ejecuta Instalar.cmd. No se requiere navegador externo para configurar el PC.
+- [Descargar ZIP de Windows](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.5.0).
+
 # EchoDesk
 
 Panel de control táctil para controlar un PC con Windows desde un Amazon Echo Show 5, otro dispositivo con navegador o una pantalla de la red local. No necesita un APK en Alexa.
