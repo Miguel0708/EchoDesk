@@ -6,6 +6,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
+| 1.3.0 (en verificación) | Visor local de escritorio extendido, calidad JPEG adaptable, un fotograma en vuelo, consentimiento explícito y métricas de fluidez. | [v1.3.0](versions/v1.3.0) | Pendiente de validación de Windows |
 | 1.2.4 (actual) | Búsqueda automática opcional con API oficial autorizada de Musixmatch, enlace a Letras.com y LRC local. | [v1.2.4](versions/v1.2.4) | [Release 1.2.4](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.4) |
 | 1.2.3 | Letras LRC sincronizadas, reloj automático cuando está disponible y ajuste manual. | [v1.2.3](versions/v1.2.3) | [Release 1.2.3](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.3) |
 | 1.2.2 | Búsqueda alternativa Deezer, coincidencias de títulos y créditos mejoradas, pausas independientes. | [v1.2.2](versions/v1.2.2) | [Release 1.2.2](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.2) |
