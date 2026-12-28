@@ -5,6 +5,7 @@
 - **Battery Hub:** panel General/Inicio con detección de laptop/escritorio por información del sistema, batería y carga de Windows cuando existe, periféricos Bluetooth conectados y mandos compatibles. No inventa niveles: guion cuando Windows no los informa.
 - Conserva Spotify, perfiles, segunda pantalla, resolución y entrada táctil de 1.4.0. El monitor virtual sigue requiriendo su controlador independiente.
 - Windows 10/11 x64 o x86; ARM64 nativo no incluido. Extrae el ZIP y ejecuta Instalar.cmd. No se requiere navegador externo para configurar el PC.
+- Verificado en Windows por GitHub Actions: compilación del ZIP, igualdad de archivos con el código fuente, regresiones C#/JS y sesión/API local real (batería/red). Escaneo personalizado de Defender sin detecciones; motor activo, protección en tiempo real inactiva. No certifica seguridad. Falta probar la ventana WebView2, batería de periféricos reales y Silk en el hardware del usuario. [Resultados](https://github.com/Miguel0708/EchoDesk/actions/runs/52239368645). SHA-256: 15abbea6309676608df8d5c042b8b4a5999bd479f2dad0f38fe2e834d37f2e4f.
 - [Descargar ZIP de Windows](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.5.0).
 
 # EchoDesk
