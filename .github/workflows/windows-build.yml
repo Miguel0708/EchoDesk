@@ -57,6 +57,31 @@ jobs:
           node (Join-Path $sourceRoot 'tests\dashboard.test.js')
           if ($LASTEXITCODE -ne 0) { throw 'Prueba del dashboard fallida.' }
 
+      - name: Verificar API local de EchoDesk 1.5
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Get-ChildItem downloads -Filter 'EchoDesk_*_Windows.zip' | Sort-Object { [version]($_.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') } -Descending | Select-Object -First 1
+          if ([version]($archive.BaseName -replace '^EchoDesk_', '' -replace '_Windows$', '') -lt [version]'1.5.0') { return }
+          $exe = Join-Path $env:RUNNER_TEMP 'EchoDesk.exe'
+          $portFile = Join-Path $env:LOCALAPPDATA 'EchoDesk\data\port.txt'
+          Remove-Item -LiteralPath $portFile -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $exe -ArgumentList '--silent' -PassThru
+          try {
+            for ($i=0; $i -lt 30 -and !(Test-Path -LiteralPath $portFile); $i++) { Start-Sleep -Milliseconds 500 }
+            if (!(Test-Path -LiteralPath $portFile)) { throw 'EchoDesk no inicio el servidor local.' }
+            $port = (Get-Content -LiteralPath $portFile -Raw).Trim()
+            $url = "http://127.0.0.1:$port"
+            $session = Invoke-RestMethod -Uri "$url/api/session" -TimeoutSec 5
+            $state = Invoke-RestMethod -Uri "$url/api/state" -TimeoutSec 5
+            $admin = Invoke-RestMethod -Uri "$url/api/admin" -TimeoutSec 5
+            if (!$session.admin -or $session.version -ne '1.5.0' -or !$state.ok -or !$state.battery -or !$admin.ok -or $admin.pin -notmatch '^\d{6}$') { throw 'API local incorrecta.' }
+            if ($state.PSObject.Properties.Name -notcontains 'networks' -or $state.battery.PSObject.Properties.Name -notcontains 'computer') { throw 'Falta telemetria local.' }
+            Write-Host 'PASS: live Windows localhost session, state, battery and network API'
+          } finally {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Consulta real del catalogo de portadas (1.1.9)
         continue-on-error: true
         shell: powershell
