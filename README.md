@@ -6,7 +6,8 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| 1.3.0 (actual) | Visor local de escritorio extendido, calidad JPEG adaptable, un fotograma en vuelo, consentimiento explícito y métricas de fluidez. | [v1.3.0](versions/v1.3.0) | [Release 1.3.0](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.3.0) |
+| 1.4.0 (nueva) | Monitor virtual mediante controlador firmado externo, modos de Windows, 15–60 FPS objetivo, streaming continuo y ratón táctil autorizado. | [v1.4.0](versions/v1.4.0) | [ZIP Windows](downloads/EchoDesk_1.4.0_Windows.zip) |
+| 1.3.0 | Visor local de escritorio extendido, calidad JPEG adaptable, un fotograma en vuelo, consentimiento explícito y métricas de fluidez. | [v1.3.0](versions/v1.3.0) | [Release 1.3.0](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.3.0) |
 | 1.2.4 | Búsqueda automática opcional con API oficial autorizada de Musixmatch, enlace a Letras.com y LRC local. | [v1.2.4](versions/v1.2.4) | [Release 1.2.4](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.4) |
 | 1.2.3 | Letras LRC sincronizadas, reloj automático cuando está disponible y ajuste manual. | [v1.2.3](versions/v1.2.3) | [Release 1.2.3](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.3) |
 | 1.2.2 | Búsqueda alternativa Deezer, coincidencias de títulos y créditos mejoradas, pausas independientes. | [v1.2.2](versions/v1.2.2) | [Release 1.2.2](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.2) |
@@ -37,8 +38,9 @@ Descarga la versión actual desde [GitHub Releases](https://github.com/Miguel070
 3. El instalador compila `EchoDesk.exe` mediante .NET Framework incluido en Windows; no se incluye un ejecutable precompilado.
 4. Conecta el PC y Alexa a la misma red Wi-Fi privada. Abre Silk, introduce la dirección local del configurador y vincula con el PIN.
 
-Si actualizas desde 1.0, el instalador de 1.3.0 está diseñado para conservar tu configuración.
+Si actualizas desde 1.0, el instalador de 1.4.0 está diseñado para conservar tu configuración.
 
+- [Guía de la versión 1.4.0](versions/v1.4.0/LEEME.txt)
 - [Guía de la versión 1.3.0](versions/v1.3.0/LEEME.txt)
 - [Guía de la versión 1.2.4](versions/v1.2.4/LEEME.txt)
 - [Guía de la versión 1.2.3](versions/v1.2.3/LEEME.txt)
@@ -57,7 +59,17 @@ Si actualizas desde 1.0, el instalador de 1.3.0 está diseñado para conservar t
 - [Guía de la versión 1.1](versions/v1.1/LEEME.txt)
 - [Guía de la versión 1.0](versions/v1.0/LEEME.txt)
 
-## Segunda pantalla (1.3.0)
+## Monitor virtual y táctil (1.4.0)
+
+1. En el configurador **Pantalla → Instalar driver firmado**, descarga la utilidad oficial [Virtual Driver Control](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/latest). En su Dashboard instala el controlador firmado con autorización de Windows. EchoDesk no incluye ni instala un driver propio.
+2. En EchoDesk pulsa **Crear monitor virtual**, luego **Extender Windows**. Si el controlador no responde, agrega un monitor en Virtual Driver Control y pulsa Actualizar. Comprueba que Windows muestre la pantalla adicional.
+3. Selecciona el monitor virtual y un modo admitido por Windows (resolución y Hz). Aplicar un modo detiene la sesión; confirma y comparte de nuevo. Puedes configurar modos personalizados desde Virtual Driver Control.
+4. Activa opcionalmente **Permitir control táctil** y pulsa Compartir. En Alexa, Pantalla → Conectar. Toque/clic, pulsación larga/clic derecho, arrastre y botones de rueda. Se emula el ratón, no multitáctil nativo ni ventanas elevadas.
+5. Usa **Continuo**, 30 FPS y 640×400/800×480 para empezar. Ahora se puede seleccionar 15, 30, 45 o 60 FPS objetivo y seis resoluciones máximas de imagen; la resolución de transmisión no altera el escritorio real. El modo Compatible conserva la transmisión por petición. Los números de FPS indican dibujo, no latencia extremo a extremo.
+
+La transmisión continua evita una solicitud HTTP por imagen; utiliza JPEG con prefijo de longitud, decodifica una imagen a la vez y conserva solo la más reciente pendiente. No se garantiza alcanzar 60 FPS. La captura, instalación del controlador, tacto y velocidad reales quedan por probar en el Echo Show físico. No desactives el antivirus ni Secure Boot. Solo red privada de confianza (HTTP local sin cifrar).
+
+## Segunda pantalla (1.3.0, histórica)
 
 En el configurador de Windows, pulsa **Pantalla**, selecciona un monitor y confirma **Compartir**. Abre EchoDesk en el Echo Show y pulsa **Pantalla → Conectar**. Windows debe detectar una segunda pantalla para extender el escritorio (Win + P → Extender); sin ella puedes visualizar la principal. Puedes usar un monitor, un adaptador HDMI que simule uno o un [controlador virtual firmado de terceros](https://github.com/VirtualDrivers/Virtual-Display-Driver). EchoDesk no instala el controlador automáticamente.
 
