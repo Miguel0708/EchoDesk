@@ -68,7 +68,7 @@ namespace EchoDesk {
    public override long Length{get{throw new NotSupportedException();}}
    public override long Position{get{throw new NotSupportedException();}set{throw new NotSupportedException();}}
    public override int ReadByte(){if(pos>=available){available=transport.Read(buffer,0,buffer.Length);pos=0;if(available==0)return -1;}return buffer[pos++];}
-   public override int Read(byte[] output,int offset,int count){if(count==0)return 0;if(pos<available){int n=Math.Min(count,available-pos);Buffer.BlockCopy(buffer,pos,output,offset,n);pos+=n;return n;}return transport.Read(output,offset,count);}
+   public override int Read(byte[] output,int offset,int count){if(count==0)return 0;if(pos<available){int n=Math.Min(count,available-pos);System.Buffer.BlockCopy(buffer,pos,output,offset,n);pos+=n;return n;}return transport.Read(output,offset,count);}
    public override void Write(byte[] input,int offset,int count){transport.Write(input,offset,count);}
    public override void Flush(){transport.Flush();}
    public override long Seek(long offset,SeekOrigin origin){throw new NotSupportedException();}
@@ -165,7 +165,7 @@ namespace EchoDesk {
    if(path=="/api/admin/browse"){try{string file=AppIcons.PickFile();Reply(stream,200,new{ok=true,path=file});}catch(Exception e){Err(stream,500,e.Message);}return false;}
    if(path=="/api/admin/save"){try{List<Profile> profiles;lock(sync)profiles=json.ConvertToType<List<Profile>>(body["profiles"]);Validate(profiles);NormalizeSpotifyMenus(profiles);Validate(profiles);var newIcons=AppIcons.Build(profiles);lock(sync){var replacement=new Settings{schema=4,pin=cfg.pin,secret=cfg.secret,profiles=profiles};Persist(replacement);cfg=replacement;icons=newIcons;}Reply(stream,200,new{ok=true,profiles=profiles});}catch(Exception e){Err(stream,400,e.Message);}return false;}
    if(path=="/api/admin/rotate"){display.Stop();lock(sync){var replacement=new Settings{schema=4,pin=Pin(),secret=RandomHex(32),profiles=cfg.profiles};Persist(replacement);cfg=replacement;attempts.Clear();globalAttempts.Clear();Reply(stream,200,new{ok=true,pin=cfg.pin});}return false;}
-   Err(stream,404,"No encontrado.");
+   Err(stream,404,"No encontrado.");return false;
   }
   static string Get(Dictionary<string,string> d,string key){string v;return d.TryGetValue(key,out v)?v:"";}
   static string Str(Dictionary<string,object> d,string key){object v;return d.TryGetValue(key,out v)&&v!=null?Convert.ToString(v):"";}

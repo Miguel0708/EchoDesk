@@ -44,43 +44,43 @@ namespace EchoDesk {
     return;
    }
    var displayTestTime=new DateTime(2026,12,27,18,0,0,DateTimeKind.Utc);
-   var primary=new DisplayShare.MonitorInfo{id="primary",label="Principal",primary=true,x=0,y=0,width=1920,height=1080};
-   var secondary=new DisplayShare.MonitorInfo{id="second",label="Adicional",primary=false,x=-1920,y=-120,width=1920,height=1080};
-   var displayMonitors=new[]{primary,secondary};
-   int grabs=0;System.Drawing.Rectangle captured=System.Drawing.Rectangle.Empty;int capturedWidth=0,capturedHeight=0,capturedQuality=0;
-   var sharing=new DisplayShare(()=>displayMonitors,(rect,w,h,q)=>{grabs++;captured=rect;capturedWidth=w;capturedHeight=h;capturedQuality=q;return new byte[]{255,216,255,217};},()=>displayTestTime);
-   Check(!sharing.GetStatus(false).enabled&&sharing.GetStatus(false).displays.Length==0&&sharing.GetStatus(true).displays.Length==2,"screen sharing starts disabled and monitor details stay local");
-   bool refused=false;try{sharing.Start();}catch(DisplayShare.ShareError e){refused=e.Code==403;}
-   Check(refused,"viewer requires local consent");
-   sharing.Enable("second");var screenLease=sharing.Start();
-   refused=false;try{sharing.Start();}catch(DisplayShare.ShareError e){refused=e.Code==429;}
-   Check(refused,"single viewer lease prevents competing capture");
-   refused=false;try{sharing.Frame("bad-token","balanced");}catch(DisplayShare.ShareError e){refused=e.Code==409;}
-   Check(refused&&grabs==0,"unrecognized viewer cannot capture a frame");
-   var jpg=sharing.Frame(screenLease.token,"balanced");
-   Check(jpg.Length==4&&captured==secondary.Bounds&&capturedWidth==960&&capturedHeight==540&&capturedQuality==70,"selected extended monitor only, negative desktop coordinates, bounded aspect ratio");
-   var portrait=DisplayShare.SizeFor(new System.Drawing.Rectangle(0,0,1080,1920),960,600);
-   Check(portrait.Width==338&&portrait.Height==600&&DisplayShare.SizeFor(new System.Drawing.Rectangle(0,0,480,270),960,600).Width==480,"portrait fit and no upscaling");
-   refused=false;try{sharing.Frame(screenLease.token,"arbitrary");}catch(DisplayShare.ShareError e){refused=e.Code==400;}
-   Check(refused&&grabs==1,"invalid quality rejected before capture");
-   sharing.End(screenLease.token);screenLease=sharing.Start();displayTestTime=displayTestTime.AddSeconds(11);
-   refused=false;try{sharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){refused=e.Code==409;}
-   Check(refused,"abandoned viewer lease expires");
-   screenLease=sharing.Start();displayMonitors=new[]{primary};
-   refused=false;try{sharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){refused=e.Code==403;}
-   Check(refused&&!sharing.GetStatus(false).enabled&&grabs==1,"removed monitor never falls back to primary");
-   displayMonitors=new[]{primary,secondary};sharing.Enable("second");screenLease=sharing.Start();
+   var displayPrimary=new DisplayShare.MonitorInfo{id="primary",label="Principal",primary=true,x=0,y=0,width=1920,height=1080};
+   var displaySecondary=new DisplayShare.MonitorInfo{id="second",label="Adicional",primary=false,x=-1920,y=-120,width=1920,height=1080};
+   var displayMonitors=new[]{displayPrimary,displaySecondary};
+   int displayGrabs=0;System.Drawing.Rectangle displayCaptured=System.Drawing.Rectangle.Empty;int displayCapturedWidth=0,displayCapturedHeight=0,displayCapturedQuality=0;
+   var displaySharing=new DisplayShare(()=>displayMonitors,(rect,w,h,q)=>{displayGrabs++;displayCaptured=rect;displayCapturedWidth=w;displayCapturedHeight=h;displayCapturedQuality=q;return new byte[]{255,216,255,217};},()=>displayTestTime);
+   Check(!displaySharing.GetStatus(false).enabled&&displaySharing.GetStatus(false).displays.Length==0&&displaySharing.GetStatus(true).displays.Length==2,"screen displaySharing starts disabled and monitor details stay local");
+   bool displayRefused=false;try{displaySharing.Start();}catch(DisplayShare.ShareError e){displayRefused=e.Code==403;}
+   Check(displayRefused,"viewer requires local consent");
+   displaySharing.Enable("second");var screenLease=displaySharing.Start();
+   displayRefused=false;try{displaySharing.Start();}catch(DisplayShare.ShareError e){displayRefused=e.Code==429;}
+   Check(displayRefused,"single viewer lease prevents competing capture");
+   displayRefused=false;try{displaySharing.Frame("bad-token","balanced");}catch(DisplayShare.ShareError e){displayRefused=e.Code==409;}
+   Check(displayRefused&&displayGrabs==0,"unrecognized viewer cannot capture a frame");
+   var displayJpg=displaySharing.Frame(screenLease.token,"balanced");
+   Check(displayJpg.Length==4&&displayCaptured==displaySecondary.Bounds&&displayCapturedWidth==960&&displayCapturedHeight==540&&displayCapturedQuality==70,"selected extended monitor only, negative desktop coordinates, bounded aspect ratio");
+   var displayPortrait=DisplayShare.SizeFor(new System.Drawing.Rectangle(0,0,1080,1920),960,600);
+   Check(displayPortrait.Width==338&&displayPortrait.Height==600&&DisplayShare.SizeFor(new System.Drawing.Rectangle(0,0,480,270),960,600).Width==480,"displayPortrait fit and no upscaling");
+   displayRefused=false;try{displaySharing.Frame(screenLease.token,"arbitrary");}catch(DisplayShare.ShareError e){displayRefused=e.Code==400;}
+   Check(displayRefused&&displayGrabs==1,"invalid quality rejected before capture");
+   displaySharing.End(screenLease.token);screenLease=displaySharing.Start();displayTestTime=displayTestTime.AddSeconds(11);
+   displayRefused=false;try{displaySharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){displayRefused=e.Code==409;}
+   Check(displayRefused,"abandoned viewer lease expires");
+   screenLease=displaySharing.Start();displayMonitors=new[]{displayPrimary};
+   displayRefused=false;try{displaySharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){displayRefused=e.Code==403;}
+   Check(displayRefused&&!displaySharing.GetStatus(false).enabled&&displayGrabs==1,"removed monitor never falls back to primary");
+   displayMonitors=new[]{displayPrimary,displaySecondary};displaySharing.Enable("second");screenLease=displaySharing.Start();
    displayTestTime=displayTestTime.AddHours(2);
-   refused=false;try{sharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){refused=e.Code==403;}
-   Check(refused&&grabs==1,"local permission expires after two hours");
-   sharing.Enable("primary");screenLease=sharing.Start();sharing.Stop();
-   refused=false;try{sharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){refused=e.Code==403;}
-   Check(refused&&grabs==1,"local stop immediately revokes consent");
+   displayRefused=false;try{displaySharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){displayRefused=e.Code==403;}
+   Check(displayRefused&&displayGrabs==1,"local permission expires after two hours");
+   displaySharing.Enable("primary");screenLease=displaySharing.Start();displaySharing.Stop();
+   displayRefused=false;try{displaySharing.Frame(screenLease.token,"fast");}catch(DisplayShare.ShareError e){displayRefused=e.Code==403;}
+   Check(displayRefused&&displayGrabs==1,"local stop immediately revokes consent");
    // Verify a capture invalidated during encoding cannot leak an old frame.
-   DisplayShare revoked=null;revoked=new DisplayShare(()=>displayMonitors,(rect,w,h,q)=>{revoked.Stop();return new byte[]{1};},()=>displayTestTime);
-   revoked.Enable("second");var revokedLease=revoked.Start();
-   refused=false;try{revoked.Frame(revokedLease.token,"fast");}catch(DisplayShare.ShareError e){refused=e.Code==403;}
-   Check(refused,"stop during capture discards the captured frame");
+   DisplayShare displayRevoked=null;displayRevoked=new DisplayShare(()=>displayMonitors,(rect,w,h,q)=>{displayRevoked.Stop();return new byte[]{1};},()=>displayTestTime);
+   displayRevoked.Enable("second");var revokedLease=displayRevoked.Start();
+   displayRefused=false;try{displayRevoked.Frame(revokedLease.token,"fast");}catch(DisplayShare.ShareError e){displayRefused=e.Code==403;}
+   Check(displayRefused,"stop during capture discards the captured frame");
    var timed=SpotifyLyrics.Parse("\uFEFF[ti:Original test]\r\n[00:03.5][00:07.00]Copper skies\r\n[00:01.250]Paper stars\r\n[00:05.000]\r\n[offset:250]");
    Check(timed.Select(l=>l.ms).SequenceEqual(new long[]{1000,3250,4750,6750})&&timed[2].text==""&&timed[3].text=="Copper skies","LRC offset, fractions, repeat timestamps, chronological sorting and silent gap");
    Check(SpotifyLyrics.Parse("[00:02]A\n[00:02]B")[0].text=="A\nB","LRC simultaneous lines");
