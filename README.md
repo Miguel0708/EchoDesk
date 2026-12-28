@@ -6,7 +6,7 @@ Panel de control táctil para controlar un PC con Windows desde un Amazon Echo S
 
 | Versión | Contenido | Código fuente | Descarga |
 |---|---|---|---|
-| 1.4.0 (nueva) | Monitor virtual mediante controlador firmado externo, modos de Windows, 15–60 FPS objetivo, streaming continuo y ratón táctil autorizado. | [v1.4.0](versions/v1.4.0) | [ZIP Windows](downloads/EchoDesk_1.4.0_Windows.zip) |
+| 1.4.0 (actual) | Monitor virtual mediante controlador firmado externo, modos de Windows, 15–60 FPS objetivo, streaming continuo y ratón táctil autorizado. | [v1.4.0](versions/v1.4.0) | [Release 1.4.0](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.4.0) |
 | 1.3.0 | Visor local de escritorio extendido, calidad JPEG adaptable, un fotograma en vuelo, consentimiento explícito y métricas de fluidez. | [v1.3.0](versions/v1.3.0) | [Release 1.3.0](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.3.0) |
 | 1.2.4 | Búsqueda automática opcional con API oficial autorizada de Musixmatch, enlace a Letras.com y LRC local. | [v1.2.4](versions/v1.2.4) | [Release 1.2.4](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.4) |
 | 1.2.3 | Letras LRC sincronizadas, reloj automático cuando está disponible y ajuste manual. | [v1.2.3](versions/v1.2.3) | [Release 1.2.3](https://github.com/Miguel0708/EchoDesk/releases/tag/v1.2.3) |
@@ -68,6 +68,8 @@ Si actualizas desde 1.0, el instalador de 1.4.0 está diseñado para conservar t
 5. Usa **Continuo**, 30 FPS y 640×400/800×480 para empezar. Ahora se puede seleccionar 15, 30, 45 o 60 FPS objetivo y seis resoluciones máximas de imagen; la resolución de transmisión no altera el escritorio real. El modo Compatible conserva la transmisión por petición. Los números de FPS indican dibujo, no latencia extremo a extremo.
 
 La transmisión continua evita una solicitud HTTP por imagen; utiliza JPEG con prefijo de longitud, decodifica una imagen a la vez y conserva solo la más reciente pendiente. No se garantiza alcanzar 60 FPS. La captura, instalación del controlador, tacto y velocidad reales quedan por probar en el Echo Show físico. No desactives el antivirus ni Secure Boot. Solo red privada de confianza (HTTP local sin cifrar).
+
+**Verificación 1.4.0:** compilación Windows, integridad del paquete y regresiones C#/JS aprobadas. Examen personalizado Microsoft Defender sin detecciones (motor activo, protección en tiempo real inactiva). [Resultados](https://github.com/Miguel0708/EchoDesk/actions/runs/52233081370). SHA-256: `519300752bbf3f58e35ac29480399cb7c46daefa771bfdb32423bf4cfcb7c625`. Prueba en PC/Echo Show físicos pendiente.
 
 ## Segunda pantalla (1.3.0, histórica)
 
